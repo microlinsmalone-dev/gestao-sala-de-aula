@@ -1,0 +1,32 @@
+name: Keep Supabase Alive
+
+on:
+  schedule:
+    # Executa a cada 3 dias às 09:00 UTC (06:00 BRT) para impedir pausa por inatividade (7 dias) no plano gratuito
+    - cron: "0 9 */3 * *"
+  workflow_dispatch:
+
+jobs:
+  ping-supabase:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Lightweight read-only query to keep PostgreSQL active
+        env:
+          SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://apfcbkucxjcleqxarlmv.supabase.co' }}
+          SUPABASE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_DZAXwbvMzgz31wR-pmbNkg_aNg3ofG0' }}
+        run: |
+          set -e
+          HTTP_CODE=$(curl -s -o /tmp/resp.json -w "%{http_code}" \
+            "${SUPABASE_URL}/rest/v1/sala_configuracoes?select=chave&limit=1" \
+            -H "apikey: ${SUPABASE_KEY}" \
+            -H "Authorization: Bearer ${SUPABASE_KEY}")
+          echo "HTTP status (sala_configuracoes): ${HTTP_CODE}"
+          if [ "${HTTP_CODE}" -ne 200 ]; then
+            echo "Fallback ping on /rest/v1/ ..."
+            HTTP_FALLBACK=$(curl -s -o /tmp/resp_fb.json -w "%{http_code}" \
+              "${SUPABASE_URL}/rest/v1/" \
+              -H "apikey: ${SUPABASE_KEY}")
+            echo "HTTP status (fallback): ${HTTP_FALLBACK}"
+            test "${HTTP_FALLBACK}" -eq 200
+          fi
+          echo "Supabase keep-alive OK."

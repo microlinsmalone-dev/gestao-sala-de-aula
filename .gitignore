@@ -1,0 +1,26 @@
+# Dependências e builds
+node_modules/
+.next/
+out/
+dist/
+coverage/
+
+# Variáveis de ambiente e segredos
+.env
+.env.local
+.env.*.local
+
+# Planilhas reais e dumps locais (LGPD)
+*.xls
+*.xlsx
+*.csv
+*.db
+*.sqlite
+dados/
+
+# Temporários OS / Office / IDE
+~$*
+.DS_Store
+Thumbs.db
+*.log
+*.tsbuildinfo
