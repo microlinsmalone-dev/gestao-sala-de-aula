@@ -69,6 +69,9 @@ describe('Parser da Planilha Google Sheets (sheets-parser)', () => {
       [],
       ['', 'Horário', 'SEGUNDA-FEIRA', 'Horário', 'TERÇA-FEIRA'],
       ['', '19:00', 'Aluno Online (Celular)', '08:00', 'Aluna Online (Notebook)'],
+      [],
+      ['', 'Horário', 'SABÁDO'],
+      ['', '12:00', 'Aluno Sabado (Notebook)'],
     ];
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(onlineRows), 'Gestão Aula Online');
 
@@ -79,11 +82,17 @@ describe('Parser da Planilha Google Sheets (sheets-parser)', () => {
     const parsed = parseClassroomWorkbook(arr, 2026);
 
     expect(parsed.resumo.totalSalas).toBe(3);
-    expect(parsed.resumo.totalTurnos).toBe(6);
-    expect(parsed.resumo.totalAlunos).toBe(7);
+    expect(parsed.resumo.totalTurnos).toBe(7);
+    expect(parsed.resumo.totalAlunos).toBe(8);
     expect(parsed.resumo.totalBloqueados).toBe(2);
     expect(parsed.resumo.totalReposicoes).toBe(1);
     expect(parsed.resumo.totalAlunosNovos).toBe(1);
+
+    const onlineSala = parsed.salas.find((s) => s.nome === 'Aula Online');
+    const sabOnline = onlineSala?.turnos.find((t) => t.dia_semana === 'SÁBADO');
+    expect(sabOnline?.bloco_ordem).toBe(0);
+    expect(sabOnline?.alocacoes[0].nome_aluno).toBe('Aluno Sabado');
+    expect(sabOnline?.alocacoes[0].observacao).toBe('12:00 | Notebook');
 
     const sala2 = parsed.salas.find((s) => s.nome === 'Sala Robótica / Inglês');
     expect(sala2?.turnos[0].subtitulo).toBe('INGLÊS');

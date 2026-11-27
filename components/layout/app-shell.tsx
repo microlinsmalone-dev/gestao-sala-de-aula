@@ -37,19 +37,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen flex flex-col bg-slate-50">
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white">
-        <div className="mx-auto flex h-14 max-w-[1680px] items-center justify-between gap-4 px-4">
-          <div className="flex items-center gap-6">
-            <Link href="/" className="flex items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-microlins-blue text-xs font-bold tracking-tight text-white">
+        <div className="mx-auto flex min-h-14 max-w-[1680px] flex-wrap items-center justify-between gap-2 px-3 py-2 lg:flex-nowrap lg:gap-4 lg:px-4">
+          <div className="flex w-full flex-wrap items-center justify-between gap-2 lg:w-auto lg:justify-start lg:gap-5">
+            <Link href="/" className="flex shrink-0 items-center gap-2.5">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-microlins-blue text-xs font-bold tracking-tight text-white">
                 ML
               </div>
-              <div className="leading-tight">
+              <div className="leading-tight whitespace-nowrap">
                 <div className="text-sm font-bold text-slate-900">Gestão Sala de Aula</div>
                 <div className="text-[11px] font-medium text-slate-500">Microlins Potirendaba</div>
               </div>
             </Link>
 
-            <nav className="flex items-center gap-1 overflow-x-auto">
+            <nav className="flex flex-wrap items-center gap-1">
               {NAV_ITEMS.map((item) => {
                 const Icon = item.icon;
                 const active = isActive(item.href);
@@ -57,13 +57,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
+                    className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors sm:text-sm ${
                       active
                         ? 'bg-microlins-blue text-white'
                         : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                     }`}
                   >
-                    <Icon className="h-4 w-4" />
+                    <Icon className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
                     <span>{item.label}</span>
                     {item.badge && (
                       <span

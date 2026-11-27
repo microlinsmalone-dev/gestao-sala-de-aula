@@ -593,6 +593,7 @@ export default function MapaDeAulaPage() {
             config={config}
             filtros={filtros}
             viewMode={viewMode}
+            salaTipo={activeSala?.tipo}
             clipboard={clipboard}
             onCopy={handleCopy}
             onPaste={handlePaste}

@@ -63,7 +63,6 @@ export function useClassroomMap() {
   const [atributosConfig, setAtributosConfig] = useState<AtributoConfig[]>(DEFAULT_ATRIBUTOS);
   const [config, setConfig] = useState<ConfiguracaoMapa>(DEFAULT_CONFIG);
   const [fichasNomes, setFichasNomes] = useState<string[]>([]);
-  const [educadoresConhecidos, setEducadoresConhecidos] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   const fetchAll = useCallback(async (silent = false) => {
@@ -86,7 +85,7 @@ export function useClassroomMap() {
       setSchemaReady(true);
       setSchemaMessage(null);
 
-      const [salasRes, turnosRes, alocRes, attrRes, cfgRes, fichasRes, educRes] =
+      const [salasRes, turnosRes, alocRes, attrRes, cfgRes, fichasRes] =
         await Promise.all([
           supabase.from('sala_salas').select('*').eq('ativa', true).order('ordem', { ascending: true }),
           supabase
@@ -103,7 +102,6 @@ export function useClassroomMap() {
             .order('ordem', { ascending: true }),
           supabase.from('sala_configuracoes').select('*'),
           supabase.from('fichas').select('nome').limit(1000),
-          supabase.from('educators').select('name').limit(100),
         ]);
 
       if (salasRes.error) throw salasRes.error;
@@ -151,13 +149,6 @@ export function useClassroomMap() {
           .map((f) => f.nome?.trim() || '')
           .filter(Boolean);
         setFichasNomes(nomes);
-      }
-
-      if (!educRes.error && educRes.data) {
-        const eds = (educRes.data as Array<{ name?: string | null }>)
-          .map((e) => e.name?.trim() || '')
-          .filter(Boolean);
-        setEducadoresConhecidos(eds);
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Erro ao carregar dados do Mapa de Aula.';
@@ -228,17 +219,14 @@ export function useClassroomMap() {
 
   const educadoresList = useMemo(() => {
     const set = new Map<string, string>();
-    for (const e of educadoresConhecidos) {
-      const first = e.trim();
-      if (first) set.set(normalizeText(first), first);
-    }
     for (const t of turnos) {
       if (t.educador?.trim()) {
-        set.set(normalizeText(t.educador), t.educador.trim());
+        const clean = t.educador.trim();
+        set.set(normalizeText(clean), clean);
       }
     }
     return Array.from(set.values()).sort((a, b) => a.localeCompare(b, 'pt-BR'));
-  }, [educadoresConhecidos, turnos]);
+  }, [turnos]);
 
   const upsertAlocacao = useCallback(
     async (input: SaveAlocacaoInput) => {

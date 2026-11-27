@@ -9,6 +9,7 @@ import type {
   ClipboardPayload,
   ConfiguracaoMapa,
   MapaFiltros,
+  TipoSala,
   Turno,
 } from '@/types/sala';
 import {
@@ -39,6 +40,7 @@ interface ClassroomGridProps {
   config: ConfiguracaoMapa;
   filtros: MapaFiltros;
   viewMode?: MapViewMode;
+  salaTipo?: TipoSala;
   clipboard: ClipboardPayload | null;
   onCopy: (addresses: CellAddress[], mode: 'copy' | 'cut') => void;
   onPaste: (target: CellAddress, maxCapacidade: number) => Promise<void>;
@@ -61,6 +63,7 @@ export function ClassroomGrid({
   config,
   filtros,
   viewMode = 'classico',
+  salaTipo = 'grade',
   clipboard,
   onCopy,
   onPaste,
@@ -233,9 +236,15 @@ export function ClassroomGrid({
   return (
     <div className="space-y-6 select-none">
       {blocos.map(({ blocoOrdem, turnos: blocoTurnos }) => {
-        const maxRows = blocoTurnos.reduce((max, t) => Math.max(max, t.capacidade), 8);
-        const hasAnySubtitulo = blocoTurnos.some((t) => Boolean(t.subtitulo?.trim()));
-        const hasAnyEducador = blocoTurnos.some((t) => Boolean(t.educador?.trim()));
+        const isOnlineSala = salaTipo === 'online';
+        const maxRows = blocoTurnos.reduce(
+          (max, t) => Math.max(max, t.capacidade),
+          isOnlineSala ? 4 : 8
+        );
+        const hasAnySubtitulo =
+          !isOnlineSala && blocoTurnos.some((t) => Boolean(t.subtitulo?.trim()));
+        const hasAnyEducador =
+          !isOnlineSala && blocoTurnos.some((t) => Boolean(t.educador?.trim()));
         const isClassic = viewMode === 'classico';
 
         return (
@@ -247,7 +256,7 @@ export function ClassroomGrid({
               <thead>
                 {hasAnySubtitulo && (
                   <tr className="border-b border-slate-300">
-                    <th className="w-9 border-r border-slate-700 bg-white px-1 py-1 text-center text-[10px] font-bold text-slate-400" />
+                    <th className="sticky left-0 z-10 w-9 border-r border-slate-700 bg-white px-1 py-1 text-center text-[10px] font-bold text-slate-400" />
                     {blocoTurnos.map((t) => {
                       const subStyle = getSubtituloStyle(t.subtitulo);
                       return (
@@ -268,7 +277,7 @@ export function ClassroomGrid({
 
                 {hasAnyEducador && (
                   <tr className="border-b border-slate-300">
-                    <th className="w-9 border-r border-slate-700 bg-white px-1 py-1 text-center text-[10px] font-bold text-slate-400" />
+                    <th className="sticky left-0 z-10 w-9 border-r border-slate-700 bg-white px-1 py-1 text-center text-[10px] font-bold text-slate-400" />
                     {blocoTurnos.map((t) => {
                       const edStyle = getEducadorBadgeStyle(t.educador);
                       return (
@@ -288,13 +297,15 @@ export function ClassroomGrid({
                 )}
 
                 <tr>
-                  <th className="w-9 border-b border-r border-slate-700 bg-slate-950 px-1.5 py-2 text-center text-xs font-bold text-white">
+                  <th className="sticky left-0 z-10 w-9 border-b border-r border-slate-700 bg-slate-950 px-1.5 py-2 text-center text-xs font-bold text-white">
                     Nº
                   </th>
                   {blocoTurnos.map((t) => {
                     const resumo = calcularResumoTurno(t, alocByTurno.get(t.id) || [], hojeISO);
                     const bgColor = getDiaColor(t.dia_semana, config.cores_dias);
                     const lotado = resumo.vagasLivres === 0;
+                    const showHorario =
+                      !isOnlineSala || normalizeText(t.horario) !== 'online';
 
                     return (
                       <th
@@ -305,9 +316,11 @@ export function ClassroomGrid({
                         <div className="text-xs font-bold tracking-wide leading-tight">
                           {t.dia_semana}
                         </div>
-                        <div className="text-[11px] font-semibold leading-tight opacity-95">
-                          {t.horario}
-                        </div>
+                        {showHorario && (
+                          <div className="text-[11px] font-semibold leading-tight opacity-95">
+                            {t.horario}
+                          </div>
+                        )}
                         <div className="mt-0.5 flex items-center justify-center gap-1">
                           <span
                             className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-bold leading-none ${
@@ -337,7 +350,7 @@ export function ClassroomGrid({
               <tbody>
                 {Array.from({ length: maxRows }, (_, idx) => idx + 1).map((linha) => (
                   <tr key={linha} className="border-b border-slate-400/70 last:border-b-0">
-                    <td className="border-r border-slate-700 bg-slate-950 px-1.5 py-0.5 text-center text-[11px] font-bold text-white">
+                    <td className="sticky left-0 z-10 border-r border-slate-700 bg-slate-950 px-1.5 py-0.5 text-center text-[11px] font-bold text-white">
                       {linha}
                     </td>
 
@@ -462,17 +475,46 @@ export function ClassroomGrid({
                                     aria-label="Reposição vencida"
                                   />
                                 )}
-                                <span
-                                  className={`text-[11px] leading-tight line-clamp-2 ${
-                                    vencida
-                                      ? 'font-bold text-red-800'
-                                      : destaqueVermelho
-                                        ? 'font-semibold text-[#B91C1C]'
-                                        : 'font-medium text-slate-900'
-                                  }`}
-                                >
-                                  {classicSummary}
-                                </span>
+                                {(() => {
+                                  if (isOnlineSala && aloc.observacao) {
+                                    const timeMatch = aloc.observacao.match(
+                                      /^(\d{1,2}:\d{2})\s*(?:\|\s*(.*))?$/
+                                    );
+                                    if (timeMatch) {
+                                      const hora = timeMatch[1];
+                                      const dispositivo = timeMatch[2]?.trim();
+                                      return (
+                                        <span
+                                          className={`text-[11px] leading-tight line-clamp-2 ${
+                                            vencida
+                                              ? 'font-bold text-red-800'
+                                              : destaqueVermelho
+                                                ? 'font-semibold text-[#B91C1C]'
+                                                : 'font-medium text-slate-900'
+                                          }`}
+                                        >
+                                          <strong className="text-microlins-blue">{hora}</strong>
+                                          {' · '}
+                                          {aloc.nome_aluno}
+                                          {dispositivo ? ` (${dispositivo})` : ''}
+                                        </span>
+                                      );
+                                    }
+                                  }
+                                  return (
+                                    <span
+                                      className={`text-[11px] leading-tight line-clamp-2 ${
+                                        vencida
+                                          ? 'font-bold text-red-800'
+                                          : destaqueVermelho
+                                            ? 'font-semibold text-[#B91C1C]'
+                                            : 'font-medium text-slate-900'
+                                      }`}
+                                    >
+                                      {classicSummary}
+                                    </span>
+                                  );
+                                })()}
                                 {isRep && aloc.reposicao_status === 'compareceu' && (
                                   <CheckCircle2
                                     className="h-3 w-3 shrink-0 text-emerald-700"
@@ -563,7 +605,7 @@ export function ClassroomGrid({
                                 e.stopPropagation();
                                 onOpenEditor(turno, linha, null);
                               }}
-                              className="flex h-full w-full items-center justify-center opacity-0 transition-opacity group-hover:opacity-100 text-[11px] font-medium text-slate-600 hover:text-microlins-blue"
+                              className="pointer-events-none flex h-full w-full items-center justify-center opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 text-[11px] font-medium text-slate-600 hover:text-microlins-blue"
                             >
                               <Plus className="mr-0.5 h-3 w-3" />
                               Adicionar

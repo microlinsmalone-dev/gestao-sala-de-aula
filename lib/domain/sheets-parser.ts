@@ -8,7 +8,7 @@ import type {
 import { normalizeDiaSemana, normalizeText, parseDataDiaMes } from './mapa-rules';
 
 const DAY_HEADER_REGEX =
-  /^(SEGUNDA|TER[CÇ]A|QUARTA|QUINTA|SEXTA|S[AÁ]BADO|DOMINGO)(?:-FEIRA)?/i;
+  /^(SEGUNDA|TER[CÇ]A|QUARTA|QUINTA|SEXTA|S[AÁ]B[AÁ]DO|DOMINGO)(?:-FEIRA)?/i;
 
 export interface ParsedCellDetails {
   tipo_celula: 'aluno' | 'bloqueado';
@@ -443,7 +443,7 @@ function parseOnlineSheet(
   anoReferencia: number
 ): ParsedSalaImport {
   const turnos: ParsedTurnoImport[] = [];
-  let blocoIndex = 0;
+  let globalOrdem = 0;
 
   for (let r = 0; r < rows.length; r++) {
     const row = rows[r] || [];
@@ -451,7 +451,6 @@ function parseOnlineSheet(
     if (!hasHorarioHeader) continue;
 
     const pairs: Array<{ timeCol: number; studentCol: number; turno: ParsedTurnoImport }> = [];
-    let ordem = 0;
 
     for (let c = 0; c < row.length - 1; c++) {
       if (normalizeText(cellToString(row[c])) !== 'horario') continue;
@@ -464,11 +463,11 @@ function parseOnlineSheet(
         turno: {
           dia_semana: normalizeDiaSemana(dayTxt),
           horario: 'Online',
-          subtitulo: 'AULA ONLINE',
+          subtitulo: null,
           educador: null,
-          capacidade: 12,
-          bloco_ordem: blocoIndex,
-          ordem: ordem++,
+          capacidade: 6,
+          bloco_ordem: 0,
+          ordem: globalOrdem++,
           alocacoes: [],
         },
       });
@@ -521,11 +520,10 @@ function parseOnlineSheet(
     }
 
     for (const p of pairs) {
-      p.turno.capacidade = Math.max(10, p.turno.alocacoes.length + 4);
+      p.turno.capacidade = Math.max(6, p.turno.alocacoes.length + 2);
       turnos.push(p.turno);
     }
 
-    blocoIndex++;
     r = nextRow - 1;
   }
 
@@ -533,7 +531,7 @@ function parseOnlineSheet(
     nome: salaNome,
     sheetName,
     tipo: 'online',
-    capacidade_padrao: 12,
+    capacidade_padrao: 6,
     ordem: ordemSala,
     turnos,
   };
