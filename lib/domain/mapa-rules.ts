@@ -19,28 +19,39 @@ export const DIAS_SEMANA_ORDEM = [
 ] as const;
 
 export const DEFAULT_DAY_COLORS: Record<string, string> = {
-  SEGUNDA: '#E2AF1B',
-  TERÇA: '#5D9B42',
-  QUARTA: '#3F7D8A',
-  QUINTA: '#67499E',
-  SEXTA: '#A0446F',
-  SÁBADO: '#E98A00',
+  SEGUNDA: '#F1C232',
+  TERÇA: '#6AA84F',
+  QUARTA: '#45818E',
+  QUINTA: '#674EA7',
+  SEXTA: '#A64D79',
+  SÁBADO: '#FF9900',
   DOMINGO: '#64748B',
 };
 
 export const DAY_PASTEL_BG: Record<string, string> = {
-  SEGUNDA: '#FDF3DF',
-  TERÇA: '#E8F3E3',
-  QUARTA: '#E3EFF2',
-  QUINTA: '#EDE8F6',
-  SEXTA: '#F5E6EE',
-  SÁBADO: '#FDEEDB',
+  SEGUNDA: '#FCE5CD',
+  TERÇA: '#D9EAD3',
+  QUARTA: '#D0E0E3',
+  QUINTA: '#D9D2E9',
+  SEXTA: '#EAD1DC',
+  SÁBADO: '#FCE5CD',
   DOMINGO: '#F1F5F9',
 };
 
 export function getDiaPastelBg(diaSemana: string): string {
   const norm = normalizeDiaSemana(diaSemana);
   return DAY_PASTEL_BG[norm] || '#FFFFFF';
+}
+
+export function getContrastTextColor(hexColor: string): '#0F172A' | '#FFFFFF' {
+  const hex = hexColor.replace('#', '').trim();
+  if (!/^[0-9a-fA-F]{6}$/.test(hex)) return '#FFFFFF';
+  const r = parseInt(hex.slice(0, 2), 16) / 255;
+  const g = parseInt(hex.slice(2, 4), 16) / 255;
+  const b = parseInt(hex.slice(4, 6), 16) / 255;
+  const toLin = (c: number) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  const luminance = 0.2126 * toLin(r) + 0.7152 * toLin(g) + 0.0722 * toLin(b);
+  return luminance > 0.42 ? '#0F172A' : '#FFFFFF';
 }
 
 export function isDestaqueVermelho(
@@ -59,8 +70,20 @@ export function isDestaqueVermelho(
   const attrs = getEffectiveAtributos(alocacao, hojeISO, diasPadrao);
   return attrs.some((a) => {
     const n = normalizeText(a);
-    return n === 'aluno novo' || n === 'prefeitura';
+    return n === 'aluno novo' || n === 'prefeitura' || n === '1 aula';
   });
+}
+
+export function formatEducadorHeader(educador: string | null | undefined): string {
+  const clean = educador?.trim();
+  if (!clean) return '';
+  const n = normalizeText(clean);
+  const isFeminino =
+    n.startsWith('amanda') ||
+    n.startsWith('pyetra') ||
+    n.startsWith('maria eduarda') ||
+    n.startsWith('patricia');
+  return `${isFeminino ? 'EDUCADORA' : 'EDUCADOR'}: ${clean.toUpperCase()}`;
 }
 
 export function getEducadorBadgeStyle(educador: string | null | undefined): {
@@ -68,28 +91,39 @@ export function getEducadorBadgeStyle(educador: string | null | undefined): {
   text: string;
 } {
   const n = normalizeText(educador);
-  if (!n) return { bg: '#F1F5F9', text: '#475569' };
-  if (n.includes('malone')) return { bg: '#DCFCE7', text: '#166534' };
-  if (n.includes('pyetra')) return { bg: '#CFFAFE', text: '#155E75' };
-  if (n.includes('amanda')) return { bg: '#FAE8FF', text: '#86198F' };
-  if (n.includes('maria eduarda')) return { bg: '#EDE9FE', text: '#5B21B6' };
-  if (n.includes('antonio')) return { bg: '#E0F2FE', text: '#075985' };
+  if (!n) return { bg: '#F8FAFC', text: '#64748B' };
+  if (n.includes('malone')) return { bg: '#4ADE80', text: '#052E16' };
+  if (n.includes('pyetra')) return { bg: '#A64D79', text: '#FFFFFF' };
+  if (n.includes('amanda') || n.includes('maria eduarda')) {
+    return { bg: '#FF4DFF', text: '#0F172A' };
+  }
+  if (n.includes('antonio')) return { bg: '#67E8F9', text: '#0F172A' };
   if (n.includes('cleber')) return { bg: '#FEF3C7', text: '#92400E' };
   if (n.includes('andrey')) return { bg: '#E0E7FF', text: '#3730A3' };
   return { bg: '#E2E8F0', text: '#1E293B' };
 }
 
-export function getSubtituloStyle(subtitulo: string | null | undefined): {
+export function getSubtituloStyle(
+  subtitulo: string | null | undefined,
+  educador?: string | null
+): {
   bg: string;
   text: string;
 } {
   const n = normalizeText(subtitulo);
   if (!n) return { bg: '#F8FAFC', text: '#64748B' };
-  if (n.includes('ingles')) return { bg: '#FCE7F3', text: '#9D174D' };
-  if (n.includes('kids')) return { bg: '#FFEDD5', text: '#9A3412' };
-  if (n.includes('robotica')) return { bg: '#FFFFFF', text: '#1E293B' };
-  if (n.includes('nova alianca')) return { bg: '#EEF2FF', text: '#312E81' };
-  return { bg: '#F8FAFC', text: '#1E293B' };
+  if (n.includes('ingles')) return { bg: '#FF4DFF', text: '#0F172A' };
+  if (n.includes('kids')) return { bg: '#FF9900', text: '#0F172A' };
+  if (n.includes('robotica') || n.includes('nova alianca')) {
+    if (educador?.trim()) {
+      return getEducadorBadgeStyle(educador);
+    }
+    return { bg: '#FFFFFF', text: '#0F172A' };
+  }
+  if (educador?.trim()) {
+    return getEducadorBadgeStyle(educador);
+  }
+  return { bg: '#F8FAFC', text: '#0F172A' };
 }
 
 export const DEFAULT_CONFIG: ConfiguracaoMapa = {
@@ -409,14 +443,19 @@ export function getAtributoStyle(
 export function buildCellDisplaySummary(
   alocacao: Alocacao,
   hojeISO: string = getHojeISO(),
-  diasPadrao: number = 30
+  diasPadrao: number = 30,
+  options?: { hideOnlineModality?: boolean }
 ): string {
   if (alocacao.tipo_celula === 'bloqueado') return 'X';
   if (!alocacao.nome_aluno?.trim()) return '';
 
   const tags: string[] = [];
-  if (alocacao.modalidade && normalizeText(alocacao.modalidade) !== 'normal') {
-    if (normalizeText(alocacao.modalidade) === 'reposicao' && alocacao.data_reposicao) {
+  const modNorm = normalizeText(alocacao.modalidade);
+  const omitMod =
+    modNorm === 'normal' || (Boolean(options?.hideOnlineModality) && modNorm === 'online');
+
+  if (alocacao.modalidade && !omitMod) {
+    if (modNorm === 'reposicao' && alocacao.data_reposicao) {
       tags.push(`Reposição ${formatarDataCurta(alocacao.data_reposicao)}`);
     } else {
       tags.push(alocacao.modalidade);

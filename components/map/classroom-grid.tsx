@@ -17,7 +17,9 @@ import {
   buildCellDisplaySummary,
   calcularResumoTurno,
   formatarDataCurta,
+  formatEducadorHeader,
   getAtributoStyle,
+  getContrastTextColor,
   getDiaColor,
   getDiaPastelBg,
   getEducadorBadgeStyle,
@@ -40,6 +42,7 @@ interface ClassroomGridProps {
   config: ConfiguracaoMapa;
   filtros: MapaFiltros;
   viewMode?: MapViewMode;
+  fitColumns?: boolean;
   salaTipo?: TipoSala;
   clipboard: ClipboardPayload | null;
   onCopy: (addresses: CellAddress[], mode: 'copy' | 'cut') => void;
@@ -63,6 +66,7 @@ export function ClassroomGrid({
   config,
   filtros,
   viewMode = 'classico',
+  fitColumns = true,
   salaTipo = 'grade',
   clipboard,
   onCopy,
@@ -246,29 +250,34 @@ export function ClassroomGrid({
         const hasAnyEducador =
           !isOnlineSala && blocoTurnos.some((t) => Boolean(t.educador?.trim()));
         const isClassic = viewMode === 'classico';
+        const useFixedCols = isClassic && fitColumns;
+        const colMinWidth = useFixedCols ? 'min-w-[130px] lg:min-w-0' : 'min-w-[175px]';
 
         return (
           <div
             key={blocoOrdem}
-            className="overflow-x-auto rounded-xl border border-slate-300 bg-white shadow-sm"
+            id={`mapa-bloco-${blocoOrdem}`}
+            className="scroll-mt-16 overflow-x-auto rounded-xl border border-slate-700 bg-white shadow-sm"
           >
-            <table className="w-full border-collapse text-left">
+            <table
+              className={`w-full border-collapse text-left ${useFixedCols ? 'lg:table-fixed' : ''}`}
+            >
               <thead>
                 {hasAnySubtitulo && (
-                  <tr className="border-b border-slate-300">
+                  <tr className="border-b border-slate-700">
                     <th className="sticky left-0 z-10 w-9 border-r border-slate-700 bg-white px-1 py-1 text-center text-[10px] font-bold text-slate-400" />
                     {blocoTurnos.map((t) => {
-                      const subStyle = getSubtituloStyle(t.subtitulo);
+                      const subStyle = getSubtituloStyle(t.subtitulo, t.educador);
                       return (
                         <th
                           key={`sub-${t.id}`}
                           style={{
-                            backgroundColor: t.subtitulo ? subStyle.bg : '#FFFFFF',
+                            backgroundColor: t.subtitulo ? subStyle.bg : '#F8FAFC',
                             color: t.subtitulo ? subStyle.text : '#94A3B8',
                           }}
-                          className="min-w-[175px] border-r border-slate-300 px-2 py-1 text-center text-[11px] font-bold uppercase tracking-wide last:border-r-0"
+                          className={`${colMinWidth} border-r border-slate-700 px-2 py-1 text-center text-[11px] font-bold uppercase tracking-wide last:border-r-0`}
                         >
-                          {t.subtitulo || ''}
+                          {t.subtitulo || '—'}
                         </th>
                       );
                     })}
@@ -276,7 +285,7 @@ export function ClassroomGrid({
                 )}
 
                 {hasAnyEducador && (
-                  <tr className="border-b border-slate-300">
+                  <tr className="border-b border-slate-700">
                     <th className="sticky left-0 z-10 w-9 border-r border-slate-700 bg-white px-1 py-1 text-center text-[10px] font-bold text-slate-400" />
                     {blocoTurnos.map((t) => {
                       const edStyle = getEducadorBadgeStyle(t.educador);
@@ -284,12 +293,12 @@ export function ClassroomGrid({
                         <th
                           key={`ed-${t.id}`}
                           style={{
-                            backgroundColor: t.educador ? edStyle.bg : '#FFFFFF',
+                            backgroundColor: t.educador ? edStyle.bg : '#F8FAFC',
                             color: t.educador ? edStyle.text : '#94A3B8',
                           }}
-                          className="min-w-[175px] border-r border-slate-300 px-2 py-1 text-center text-[10px] font-bold uppercase tracking-wide last:border-r-0"
+                          className={`${colMinWidth} border-r border-slate-700 px-2 py-1 text-center text-[10px] font-bold uppercase tracking-wide last:border-r-0`}
                         >
-                          {t.educador ? `EDUCADOR: ${t.educador}` : ''}
+                          {t.educador ? formatEducadorHeader(t.educador) : '—'}
                         </th>
                       );
                     })}
@@ -297,12 +306,13 @@ export function ClassroomGrid({
                 )}
 
                 <tr>
-                  <th className="sticky left-0 z-10 w-9 border-b border-r border-slate-700 bg-slate-950 px-1.5 py-2 text-center text-xs font-bold text-white">
+                  <th className="sticky left-0 z-10 w-9 border-b border-r border-slate-800 bg-black px-1.5 py-2 text-center text-xs font-bold text-white">
                     Nº
                   </th>
                   {blocoTurnos.map((t) => {
                     const resumo = calcularResumoTurno(t, alocByTurno.get(t.id) || [], hojeISO);
                     const bgColor = getDiaColor(t.dia_semana, config.cores_dias);
+                    const fgColor = getContrastTextColor(bgColor);
                     const lotado = resumo.vagasLivres === 0;
                     const showHorario =
                       !isOnlineSala || normalizeText(t.horario) !== 'online';
@@ -310,14 +320,19 @@ export function ClassroomGrid({
                     return (
                       <th
                         key={t.id}
-                        style={{ backgroundColor: bgColor }}
-                        className="min-w-[175px] border-b border-r border-slate-900/25 px-2 py-1.5 text-center text-white last:border-r-0"
+                        style={{
+                          backgroundColor: bgColor,
+                          color: fgColor,
+                          textShadow:
+                            fgColor === '#FFFFFF' ? '0 1px 1px rgba(0,0,0,0.35)' : undefined,
+                        }}
+                        className={`${colMinWidth} border-b border-r border-slate-700 px-2 py-1.5 text-center last:border-r-0`}
                       >
-                        <div className="text-xs font-bold tracking-wide leading-tight">
+                        <div className="text-xs font-extrabold tracking-wide leading-tight">
                           {t.dia_semana}
                         </div>
                         {showHorario && (
-                          <div className="text-[11px] font-semibold leading-tight opacity-95">
+                          <div className="text-[11px] font-bold leading-tight opacity-95">
                             {t.horario}
                           </div>
                         )}
@@ -325,8 +340,10 @@ export function ClassroomGrid({
                           <span
                             className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-bold leading-none ${
                               lotado
-                                ? 'bg-slate-950/65 text-red-200'
-                                : 'text-white/95'
+                                ? 'bg-black/75 text-red-200'
+                                : fgColor === '#0F172A'
+                                  ? 'bg-black/10 text-slate-900'
+                                  : 'bg-black/15 text-white'
                             }`}
                           >
                             {lotado ? 'VAGAS LIVRES: 0' : `VAGAS LIVRES: ${resumo.vagasLivres}`}
@@ -349,8 +366,8 @@ export function ClassroomGrid({
 
               <tbody>
                 {Array.from({ length: maxRows }, (_, idx) => idx + 1).map((linha) => (
-                  <tr key={linha} className="border-b border-slate-400/70 last:border-b-0">
-                    <td className="sticky left-0 z-10 border-r border-slate-700 bg-slate-950 px-1.5 py-0.5 text-center text-[11px] font-bold text-white">
+                  <tr key={linha} className="border-b border-slate-400/90 last:border-b-0">
+                    <td className="sticky left-0 z-10 border-r border-slate-800 bg-black px-1.5 py-0.5 text-center text-[11px] font-bold text-white">
                       {linha}
                     </td>
 
@@ -387,7 +404,9 @@ export function ClassroomGrid({
                         : [];
 
                       const pastelBg = getDiaPastelBg(turno.dia_semana);
-                      let tdStyle: React.CSSProperties = { backgroundColor: pastelBg };
+                      let tdStyle: React.CSSProperties = {
+                        backgroundColor: isBlocked ? '#E2E8F0' : pastelBg,
+                      };
                       if (isDragOver || isSel) {
                         tdStyle = { backgroundColor: '#DBEAFE' };
                       } else if (vencida) {
@@ -398,7 +417,9 @@ export function ClassroomGrid({
 
                       const classicSummary =
                         isAluno && aloc
-                          ? buildCellDisplaySummary(aloc, hojeISO, config.aluno_novo_dias)
+                          ? buildCellDisplaySummary(aloc, hojeISO, config.aluno_novo_dias, {
+                              hideOnlineModality: isOnlineSala,
+                            })
                           : '';
 
                       return (
@@ -445,8 +466,8 @@ export function ClassroomGrid({
                               ? 'Vaga bloqueada (clique direito para desbloquear)'
                               : classicSummary || 'Duplo clique para adicionar aluno'
                           }
-                          className={`group relative border-r border-slate-400/70 align-middle transition-colors last:border-r-0 ${
-                            isClassic ? 'h-8 px-1.5 py-0.5' : 'h-10 px-2 py-1'
+                          className={`group relative border-r border-slate-400/90 align-middle transition-colors last:border-r-0 ${
+                            isClassic ? 'min-h-[34px] px-1.5 py-1' : 'min-h-[42px] px-2 py-1.5'
                           } ${
                             isDragOver || isSel
                               ? 'ring-2 ring-inset ring-microlins-blue'
@@ -457,7 +478,7 @@ export function ClassroomGrid({
                         >
                           {isBlocked ? (
                             isClassic ? (
-                              <div className="flex items-center justify-center text-xs font-semibold text-slate-800">
+                              <div className="flex items-center justify-center text-xs font-bold text-slate-600">
                                 X
                               </div>
                             ) : (
@@ -489,7 +510,7 @@ export function ClassroomGrid({
                                             vencida
                                               ? 'font-bold text-red-800'
                                               : destaqueVermelho
-                                                ? 'font-semibold text-[#B91C1C]'
+                                                ? 'font-semibold text-[#990000]'
                                                 : 'font-medium text-slate-900'
                                           }`}
                                         >
@@ -507,7 +528,7 @@ export function ClassroomGrid({
                                         vencida
                                           ? 'font-bold text-red-800'
                                           : destaqueVermelho
-                                            ? 'font-semibold text-[#B91C1C]'
+                                            ? 'font-semibold text-[#990000]'
                                             : 'font-medium text-slate-900'
                                       }`}
                                     >
@@ -531,7 +552,7 @@ export function ClassroomGrid({
                                         vencida
                                           ? 'text-red-800'
                                           : destaqueVermelho
-                                            ? 'text-[#B91C1C]'
+                                            ? 'text-[#990000]'
                                             : 'text-slate-900'
                                       }`}
                                       title={aloc.nome_aluno || ''}

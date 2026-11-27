@@ -4,6 +4,8 @@ import {
   buildCellDisplaySummary,
   calcularResumoMapa,
   calcularResumoTurno,
+  formatEducadorHeader,
+  getContrastTextColor,
   getDiaPastelBg,
   getEffectiveAtributos,
   INITIAL_FILTROS,
@@ -164,17 +166,25 @@ describe('Regras do Mapa de Aula (mapa-rules)', () => {
     const alunoPrefeitura = makeAloc({ nome_aluno: 'Aluno Pref', modalidade: 'Normal', atributos: ['Prefeitura'] });
     const alunoNovo = makeAloc({ nome_aluno: 'Aluno Novo', modalidade: 'Normal', atributos: ['Aluno Novo'], aluno_novo_inicio: '2026-11-20' });
     const alunoRobo = makeAloc({ nome_aluno: 'Aluno Robo', modalidade: 'Robótica', atributos: [] });
+    const aluno1Aula = makeAloc({ nome_aluno: 'Bruno Henrique', modalidade: 'Normal', atributos: ['1 Aula'] });
 
     expect(isDestaqueVermelho(alunoRegular, '2026-11-27', 30)).toBe(false);
     expect(isDestaqueVermelho(alunoPrefeitura, '2026-11-27', 30)).toBe(true);
     expect(isDestaqueVermelho(alunoNovo, '2026-11-27', 30)).toBe(true);
     expect(isDestaqueVermelho(alunoRobo, '2026-11-27', 30)).toBe(true);
+    expect(isDestaqueVermelho(aluno1Aula, '2026-11-27', 30)).toBe(true);
 
-    expect(getDiaPastelBg('SEGUNDA')).toBe('#FDF3DF');
-    expect(getDiaPastelBg('TERÇA')).toBe('#E8F3E3');
-    expect(getDiaPastelBg('QUARTA')).toBe('#E3EFF2');
-    expect(getDiaPastelBg('QUINTA')).toBe('#EDE8F6');
-    expect(getDiaPastelBg('SEXTA')).toBe('#F5E6EE');
-    expect(getDiaPastelBg('SÁBADO')).toBe('#FDEEDB');
+    expect(getDiaPastelBg('SEGUNDA')).toBe('#FCE5CD');
+    expect(getDiaPastelBg('TERÇA')).toBe('#D9EAD3');
+    expect(getDiaPastelBg('QUARTA')).toBe('#D0E0E3');
+    expect(getDiaPastelBg('QUINTA')).toBe('#D9D2E9');
+    expect(getDiaPastelBg('SEXTA')).toBe('#EAD1DC');
+    expect(getDiaPastelBg('SÁBADO')).toBe('#FCE5CD');
+
+    expect(getContrastTextColor('#F1C232')).toBe('#0F172A');
+    expect(getContrastTextColor('#FF9900')).toBe('#0F172A');
+    expect(getContrastTextColor('#674EA7')).toBe('#FFFFFF');
+    expect(formatEducadorHeader('Amanda')).toBe('EDUCADORA: AMANDA');
+    expect(formatEducadorHeader('Malone')).toBe('EDUCADOR: MALONE');
   });
 });

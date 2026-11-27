@@ -37,7 +37,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen flex flex-col bg-slate-50">
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white">
-        <div className="mx-auto flex min-h-14 max-w-[1680px] flex-wrap items-center justify-between gap-2 px-3 py-2 lg:flex-nowrap lg:gap-4 lg:px-4">
+        <div className="mx-auto flex min-h-12 max-w-[1680px] flex-wrap items-center justify-between gap-2 px-3 py-1.5 lg:flex-nowrap lg:gap-4 lg:px-4">
           <div className="flex w-full flex-wrap items-center justify-between gap-2 lg:w-auto lg:justify-start lg:gap-5">
             <Link href="/" className="flex shrink-0 items-center gap-2.5">
               <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-microlins-blue text-xs font-bold tracking-tight text-white">
@@ -84,7 +84,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-[1680px] flex-1 px-4 py-4">{children}</main>
+      <main className="mx-auto w-full max-w-[1680px] flex-1 px-3 py-2.5 lg:px-4 lg:py-3">{children}</main>
     </div>
   );
 }
