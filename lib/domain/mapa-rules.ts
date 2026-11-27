@@ -19,14 +19,78 @@ export const DIAS_SEMANA_ORDEM = [
 ] as const;
 
 export const DEFAULT_DAY_COLORS: Record<string, string> = {
-  SEGUNDA: '#D99B00',
-  TERÇA: '#4E8C34',
-  QUARTA: '#2B7A9E',
-  QUINTA: '#6B2FA0',
-  SEXTA: '#B91C1C',
-  SÁBADO: '#D96B27',
+  SEGUNDA: '#E2AF1B',
+  TERÇA: '#5D9B42',
+  QUARTA: '#3F7D8A',
+  QUINTA: '#67499E',
+  SEXTA: '#A0446F',
+  SÁBADO: '#E98A00',
   DOMINGO: '#64748B',
 };
+
+export const DAY_PASTEL_BG: Record<string, string> = {
+  SEGUNDA: '#FDF3DF',
+  TERÇA: '#E8F3E3',
+  QUARTA: '#E3EFF2',
+  QUINTA: '#EDE8F6',
+  SEXTA: '#F5E6EE',
+  SÁBADO: '#FDEEDB',
+  DOMINGO: '#F1F5F9',
+};
+
+export function getDiaPastelBg(diaSemana: string): string {
+  const norm = normalizeDiaSemana(diaSemana);
+  return DAY_PASTEL_BG[norm] || '#FFFFFF';
+}
+
+export function isDestaqueVermelho(
+  alocacao: Pick<
+    Alocacao,
+    'tipo_celula' | 'modalidade' | 'atributos' | 'aluno_novo_inicio' | 'aluno_novo_expira_em'
+  >,
+  hojeISO: string = getHojeISO(),
+  diasPadrao: number = 30
+): boolean {
+  if (alocacao.tipo_celula !== 'aluno') return false;
+  const mod = normalizeText(alocacao.modalidade);
+  if (['reposicao', 'robotica', 'digitacao', 'aula teste', 'aula inaugural'].includes(mod)) {
+    return true;
+  }
+  const attrs = getEffectiveAtributos(alocacao, hojeISO, diasPadrao);
+  return attrs.some((a) => {
+    const n = normalizeText(a);
+    return n === 'aluno novo' || n === 'prefeitura';
+  });
+}
+
+export function getEducadorBadgeStyle(educador: string | null | undefined): {
+  bg: string;
+  text: string;
+} {
+  const n = normalizeText(educador);
+  if (!n) return { bg: '#F1F5F9', text: '#475569' };
+  if (n.includes('malone')) return { bg: '#DCFCE7', text: '#166534' };
+  if (n.includes('pyetra')) return { bg: '#CFFAFE', text: '#155E75' };
+  if (n.includes('amanda')) return { bg: '#FAE8FF', text: '#86198F' };
+  if (n.includes('maria eduarda')) return { bg: '#EDE9FE', text: '#5B21B6' };
+  if (n.includes('antonio')) return { bg: '#E0F2FE', text: '#075985' };
+  if (n.includes('cleber')) return { bg: '#FEF3C7', text: '#92400E' };
+  if (n.includes('andrey')) return { bg: '#E0E7FF', text: '#3730A3' };
+  return { bg: '#E2E8F0', text: '#1E293B' };
+}
+
+export function getSubtituloStyle(subtitulo: string | null | undefined): {
+  bg: string;
+  text: string;
+} {
+  const n = normalizeText(subtitulo);
+  if (!n) return { bg: '#F8FAFC', text: '#64748B' };
+  if (n.includes('ingles')) return { bg: '#FCE7F3', text: '#9D174D' };
+  if (n.includes('kids')) return { bg: '#FFEDD5', text: '#9A3412' };
+  if (n.includes('robotica')) return { bg: '#FFFFFF', text: '#1E293B' };
+  if (n.includes('nova alianca')) return { bg: '#EEF2FF', text: '#312E81' };
+  return { bg: '#F8FAFC', text: '#1E293B' };
+}
 
 export const DEFAULT_CONFIG: ConfiguracaoMapa = {
   aluno_novo_dias: 30,

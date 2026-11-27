@@ -4,9 +4,11 @@ import {
   buildCellDisplaySummary,
   calcularResumoMapa,
   calcularResumoTurno,
+  getDiaPastelBg,
   getEffectiveAtributos,
   INITIAL_FILTROS,
   isAlunoNovoAtivo,
+  isDestaqueVermelho,
   isReposicaoVencida,
   parseDataDiaMes,
 } from '@/lib/domain/mapa-rules';
@@ -155,5 +157,24 @@ describe('Regras do Mapa de Aula (mapa-rules)', () => {
     expect(buildCellDisplaySummary(aloc, '2026-11-27', 30)).toBe(
       'Carlos Lima (Reposição 24/11 • Prefeitura)'
     );
+  });
+
+  it('aplica destaque vermelho e fundo pastel por dia conforme mapa original', () => {
+    const alunoRegular = makeAloc({ nome_aluno: 'Aluno Regular', modalidade: 'Normal', atributos: [] });
+    const alunoPrefeitura = makeAloc({ nome_aluno: 'Aluno Pref', modalidade: 'Normal', atributos: ['Prefeitura'] });
+    const alunoNovo = makeAloc({ nome_aluno: 'Aluno Novo', modalidade: 'Normal', atributos: ['Aluno Novo'], aluno_novo_inicio: '2026-11-20' });
+    const alunoRobo = makeAloc({ nome_aluno: 'Aluno Robo', modalidade: 'Robótica', atributos: [] });
+
+    expect(isDestaqueVermelho(alunoRegular, '2026-11-27', 30)).toBe(false);
+    expect(isDestaqueVermelho(alunoPrefeitura, '2026-11-27', 30)).toBe(true);
+    expect(isDestaqueVermelho(alunoNovo, '2026-11-27', 30)).toBe(true);
+    expect(isDestaqueVermelho(alunoRobo, '2026-11-27', 30)).toBe(true);
+
+    expect(getDiaPastelBg('SEGUNDA')).toBe('#FDF3DF');
+    expect(getDiaPastelBg('TERÇA')).toBe('#E8F3E3');
+    expect(getDiaPastelBg('QUARTA')).toBe('#E3EFF2');
+    expect(getDiaPastelBg('QUINTA')).toBe('#EDE8F6');
+    expect(getDiaPastelBg('SEXTA')).toBe('#F5E6EE');
+    expect(getDiaPastelBg('SÁBADO')).toBe('#FDEEDB');
   });
 });

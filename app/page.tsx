@@ -26,7 +26,7 @@ import {
 } from '@/lib/domain/mapa-rules';
 import { exportSalaToExcel } from '@/lib/excel/mapa-exporter';
 import type { Alocacao, CellAddress, ClipboardPayload, MapaFiltros, Turno } from '@/types/sala';
-import { ClassroomGrid } from '@/components/map/classroom-grid';
+import { ClassroomGrid, type MapViewMode } from '@/components/map/classroom-grid';
 import { CellEditorModal } from '@/components/map/cell-editor-modal';
 import { SetupBanner } from '@/components/ui/setup-banner';
 import { useToast } from '@/components/ui/toast';
@@ -56,6 +56,7 @@ export default function MapaDeAulaPage() {
   const { showToast } = useToast();
   const [selectedSalaId, setSelectedSalaId] = useState<string>('');
   const [filtros, setFiltros] = useState<MapaFiltros>(INITIAL_FILTROS);
+  const [viewMode, setViewMode] = useState<MapViewMode>('classico');
   const [clipboard, setClipboard] = useState<ClipboardPayload | null>(null);
   const [editorState, setEditorState] = useState<{
     open: boolean;
@@ -312,6 +313,35 @@ export default function MapaDeAulaPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <div
+            className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-xs font-semibold"
+            role="group"
+            aria-label="Modo de visualização"
+          >
+            <button
+              type="button"
+              onClick={() => setViewMode('classico')}
+              className={`rounded-md px-2.5 py-1 transition-colors ${
+                viewMode === 'classico'
+                  ? 'bg-white text-microlins-blue shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Clássico
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('detalhado')}
+              className={`rounded-md px-2.5 py-1 transition-colors ${
+                viewMode === 'detalhado'
+                  ? 'bg-white text-microlins-blue shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Detalhado
+            </button>
+          </div>
+
           <span
             className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${
               realtimeStatus === 'connected'
@@ -371,14 +401,41 @@ export default function MapaDeAulaPage() {
         </div>
       ) : (
         <>
-          {/* KPIs Compactos */}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            <div className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 shadow-sm">
-              <div className="flex items-center justify-between text-xs font-medium text-slate-500">
+          {/* Faixa Azul Fiel ao Mapa Original + KPIs Compactos */}
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+            <button
+              type="button"
+              onClick={() =>
+                setFiltros((prev) => ({
+                  ...prev,
+                  modalidade: normalizeText(prev.modalidade) === 'reposicao' ? '' : 'Reposição',
+                }))
+              }
+              title="Clique para filtrar somente reposições agendadas"
+              className={`rounded-xl px-3.5 py-2 text-center shadow-sm transition-all ${
+                normalizeText(filtros.modalidade) === 'reposicao'
+                  ? 'bg-[#2554A3] text-white ring-2 ring-blue-300'
+                  : 'bg-[#3B6DC4] text-white hover:bg-[#315EAD]'
+              }`}
+            >
+              <div className="flex items-center justify-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-blue-100">
+                <CalendarClock className="h-3.5 w-3.5" />
+                <span>REPOSIÇÕES AGENDADAS</span>
+              </div>
+              <div className="mt-0.5 text-lg font-extrabold leading-tight">
+                {resumoSala.reposicoesAgendadas}
+                <span className="ml-1.5 text-[11px] font-medium text-blue-100/90">
+                  ({resumoGlobal.reposicoesAgendadas} unidade)
+                </span>
+              </div>
+            </button>
+
+            <div className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 shadow-sm">
+              <div className="flex items-center justify-between text-[11px] font-medium text-slate-500">
                 <span>Ocupação ({activeSala?.nome})</span>
                 <Users className="h-3.5 w-3.5 text-microlins-blue" />
               </div>
-              <div className="mt-1 text-xl font-bold text-slate-900">
+              <div className="mt-0.5 text-lg font-bold text-slate-900">
                 {resumoSala.totalAlocacoes}
                 <span className="ml-1 text-xs font-normal text-slate-400">
                   / {resumoSala.capacidadeUtilTotal}
@@ -386,25 +443,10 @@ export default function MapaDeAulaPage() {
               </div>
             </div>
 
-            <div className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 shadow-sm">
-              <div className="text-xs font-medium text-slate-500">Vagas Livres (Sala)</div>
-              <div className="mt-1 text-xl font-bold text-emerald-700">
+            <div className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 shadow-sm">
+              <div className="text-[11px] font-medium text-slate-500">Vagas Livres (Sala)</div>
+              <div className="mt-0.5 text-lg font-bold text-emerald-700">
                 {resumoSala.vagasLivresTotal}
-              </div>
-            </div>
-
-            <div className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 shadow-sm">
-              <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-                <span>Reposições (Sala)</span>
-                <CalendarClock className="h-3.5 w-3.5 text-red-600" />
-              </div>
-              <div className="mt-1 flex items-baseline gap-2">
-                <span className="text-xl font-bold text-slate-900">
-                  {resumoSala.reposicoesAgendadas}
-                </span>
-                <span className="text-xs text-slate-400">
-                  ({resumoGlobal.reposicoesAgendadas} total)
-                </span>
               </div>
             </div>
 
@@ -416,7 +458,7 @@ export default function MapaDeAulaPage() {
                   apenasReposicoesVencidas: !prev.apenasReposicoesVencidas,
                 }))
               }
-              className={`rounded-xl border px-3.5 py-2.5 text-left shadow-sm transition-colors ${
+              className={`rounded-xl border px-3.5 py-2 text-left shadow-sm transition-colors ${
                 filtros.apenasReposicoesVencidas
                   ? 'border-red-500 bg-red-50 ring-2 ring-red-200'
                   : resumoSala.reposicoesVencidas > 0
@@ -424,25 +466,25 @@ export default function MapaDeAulaPage() {
                     : 'border-slate-200 bg-white hover:bg-slate-50'
               }`}
             >
-              <div className="flex items-center justify-between text-xs font-medium text-red-700">
+              <div className="flex items-center justify-between text-[11px] font-medium text-red-700">
                 <span>Reposições Vencidas</span>
                 <AlertTriangle className="h-3.5 w-3.5" />
               </div>
-              <div className="mt-1 text-xl font-bold text-red-700">
+              <div className="mt-0.5 text-lg font-bold text-red-700">
                 {resumoSala.reposicoesVencidas}
               </div>
             </button>
 
-            <div className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 shadow-sm">
-              <div className="text-xs font-medium text-slate-500">Alunos Novos Ativos</div>
-              <div className="mt-1 text-xl font-bold text-slate-900">
+            <div className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 shadow-sm">
+              <div className="text-[11px] font-medium text-slate-500">Alunos Novos Ativos</div>
+              <div className="mt-0.5 text-lg font-bold text-slate-900">
                 {resumoSala.alunosNovosAtivos}
               </div>
             </div>
 
-            <div className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 shadow-sm">
-              <div className="text-xs font-medium text-slate-500">Alunos Únicos (Unidade)</div>
-              <div className="mt-1 text-xl font-bold text-microlins-blue">
+            <div className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 shadow-sm">
+              <div className="text-[11px] font-medium text-slate-500">Alunos Únicos (Unidade)</div>
+              <div className="mt-0.5 text-lg font-bold text-microlins-blue">
                 {resumoGlobal.alunosUnicos}
               </div>
             </div>
@@ -550,6 +592,7 @@ export default function MapaDeAulaPage() {
             atributosConfig={atributosConfig}
             config={config}
             filtros={filtros}
+            viewMode={viewMode}
             clipboard={clipboard}
             onCopy={handleCopy}
             onPaste={handlePaste}

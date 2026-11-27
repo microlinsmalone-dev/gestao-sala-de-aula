@@ -221,14 +221,21 @@ export function parseCellRawText(
       cur = cur.replace(/\bcedral\b/gi, ' ').trim();
     }
 
-    // Robótica solto (ex: "Benicio\nRobótica" ou "LEONARDO AGOSTINHO Robótica")
+    // Robótica solto (ex: "Benicio\nRobótica", "LEONARDO AGOSTINHO Robótica" ou "09hRobótica")
+    cur = cur.replace(/(\d{1,2}h)(rob[oó]tica)/gi, '$1 $2');
     if (/\brob[oó]tica\b/i.test(cur)) {
       if (modalidade === 'Normal') modalidade = 'Robótica';
       const residual = cur.replace(/\brob[oó]tica\b/gi, ' ').trim();
       // Se sobrar texto como "09h" ou "e Digitação até 12h", guarda em observação
       if (/\d{1,2}h|digita[cç][aã]o/i.test(residual)) {
-        obsParts.push(cur);
-        cur = '';
+        const timeOrExtra = residual.match(/(\d{1,2}h.*|e\s+digita[cç][aã]o.*)/i);
+        if (timeOrExtra) {
+          obsParts.push(timeOrExtra[1].trim());
+          cur = residual.replace(timeOrExtra[1], ' ').trim();
+        } else {
+          obsParts.push(cur);
+          cur = '';
+        }
       } else {
         cur = residual;
       }
@@ -320,13 +327,16 @@ function parseGridSheet(
       if (!parsedHeader) continue;
 
       // Checa até 2 linhas acima para subtitulo (ex: ROBÓTICA / INGLÊS) e EDUCADOR
+      // Ignora linhas numeradas (fim do bloco anterior) e marcadores soltos "X"
       let subtitulo: string | null = null;
       let educador: string | null = null;
       for (let up = 1; up <= 2; up++) {
         const upRow = rows[r - up];
         if (!upRow) continue;
+        const upCol0 = cellToString(upRow[0]);
+        if (/^\d+(?:\.0+)?$/.test(upCol0)) continue;
         const upTxt = cellToString(upRow[c]);
-        if (!upTxt) continue;
+        if (!upTxt || /^x+$/i.test(upTxt)) continue;
         const ed = parseEducadorLine(upTxt);
         if (ed) {
           educador = ed;
@@ -396,8 +406,16 @@ function parseGridSheet(
       nextRow++;
     }
 
+    const isSala2 = /rob[oó]tica|sala\s*2|ingl[eê]s/i.test(salaNome);
+    const maxAlocLinha = blockTurnos.reduce((maxL, bt) => {
+      const m = bt.turno.alocacoes.reduce((acc, a) => Math.max(acc, a.linha), 0);
+      return Math.max(maxL, m);
+    }, 0);
+
     for (const bt of blockTurnos) {
-      bt.turno.capacidade = Math.max(maxLinha, 8);
+      bt.turno.capacidade = isSala2
+        ? Math.max(10, maxAlocLinha)
+        : Math.max(maxLinha, 8);
       turnos.push(bt.turno);
     }
 

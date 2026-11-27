@@ -102,7 +102,7 @@ export function useClassroomMap() {
             .eq('ativo', true)
             .order('ordem', { ascending: true }),
           supabase.from('sala_configuracoes').select('*'),
-          supabase.from('fichas').select('nome_aluno').limit(1000),
+          supabase.from('fichas').select('nome').limit(1000),
           supabase.from('educators').select('name').limit(100),
         ]);
 
@@ -147,8 +147,8 @@ export function useClassroomMap() {
       }
 
       if (!fichasRes.error && fichasRes.data) {
-        const nomes = (fichasRes.data as Array<{ nome_aluno?: string | null }>)
-          .map((f) => f.nome_aluno?.trim() || '')
+        const nomes = (fichasRes.data as Array<{ nome?: string | null }>)
+          .map((f) => f.nome?.trim() || '')
           .filter(Boolean);
         setFichasNomes(nomes);
       }

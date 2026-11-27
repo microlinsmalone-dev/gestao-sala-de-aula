@@ -89,5 +89,29 @@ describe('Parser da Planilha Google Sheets (sheets-parser)', () => {
     expect(sala2?.turnos[0].subtitulo).toBe('INGLÊS');
     expect(sala2?.turnos[0].educador).toBe('AMANDA');
     expect(sala2?.turnos[1].educador).toBe('PYETRA');
+    expect(sala2?.turnos[0].capacidade).toBe(10);
+  });
+
+  it('separa horario colado em Robotica e ignora X de bloco anterior como subtitulo', () => {
+    const pasted = parseCellRawText('Pedro Martins (Nova Aliança) 09hRobótica', 2026);
+    expect(pasted?.nome_aluno).toBe('Pedro Martins');
+    expect(pasted?.modalidade).toBe('Robótica');
+    expect(pasted?.atributos).toContain('Nova Aliança');
+    expect(pasted?.observacao).toContain('09h');
+
+    const wb = XLSX.utils.book_new();
+    const rows = [
+      ['Nº', 'QUINTA\n08H - 10H\nVAGAS LIVRES: 0'],
+      ['1', 'Aluno A'],
+      ['2', 'X'],
+      ['Nº', 'SEXTA\n09H - 10H\nVAGAS LIVRES: 10'],
+      ['1', 'Aluno B'],
+    ];
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), 'Gestão Sala Dinamico');
+    const arr = XLSX.write(wb, { type: 'array', bookType: 'xlsx' });
+    const parsed = parseClassroomWorkbook(arr, 2026);
+
+    const sextaTurno = parsed.salas[0].turnos.find((t) => t.dia_semana === 'SEXTA');
+    expect(sextaTurno?.subtitulo).toBeNull();
   });
 });

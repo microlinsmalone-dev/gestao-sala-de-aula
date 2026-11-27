@@ -13,17 +13,24 @@ import type {
 } from '@/types/sala';
 import {
   alocacaoCombinaFiltro,
+  buildCellDisplaySummary,
   calcularResumoTurno,
   formatarDataCurta,
   getAtributoStyle,
   getDiaColor,
+  getDiaPastelBg,
+  getEducadorBadgeStyle,
   getEffectiveAtributos,
   getHojeISO,
+  getSubtituloStyle,
   hasActiveCellFilter,
+  isDestaqueVermelho,
   isReposicaoVencida,
   normalizeText,
 } from '@/lib/domain/mapa-rules';
 import { CellContextMenu } from './cell-context-menu';
+
+export type MapViewMode = 'classico' | 'detalhado';
 
 interface ClassroomGridProps {
   turnos: Turno[];
@@ -31,6 +38,7 @@ interface ClassroomGridProps {
   atributosConfig: AtributoConfig[];
   config: ConfiguracaoMapa;
   filtros: MapaFiltros;
+  viewMode?: MapViewMode;
   clipboard: ClipboardPayload | null;
   onCopy: (addresses: CellAddress[], mode: 'copy' | 'cut') => void;
   onPaste: (target: CellAddress, maxCapacidade: number) => Promise<void>;
@@ -52,6 +60,7 @@ export function ClassroomGrid({
   atributosConfig,
   config,
   filtros,
+  viewMode = 'classico',
   clipboard,
   onCopy,
   onPaste,
@@ -225,40 +234,61 @@ export function ClassroomGrid({
     <div className="space-y-6 select-none">
       {blocos.map(({ blocoOrdem, turnos: blocoTurnos }) => {
         const maxRows = blocoTurnos.reduce((max, t) => Math.max(max, t.capacidade), 8);
-        const hasAnyMeta = blocoTurnos.some((t) => t.subtitulo || t.educador);
+        const hasAnySubtitulo = blocoTurnos.some((t) => Boolean(t.subtitulo?.trim()));
+        const hasAnyEducador = blocoTurnos.some((t) => Boolean(t.educador?.trim()));
+        const isClassic = viewMode === 'classico';
 
         return (
           <div
             key={blocoOrdem}
-            className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm"
+            className="overflow-x-auto rounded-xl border border-slate-300 bg-white shadow-sm"
           >
             <table className="w-full border-collapse text-left">
               <thead>
-                {hasAnyMeta && (
-                  <tr className="border-b border-slate-200 bg-slate-100/90">
-                    <th className="w-10 border-r border-slate-200 px-2 py-1.5 text-center text-[10px] font-semibold uppercase text-slate-500">
-                      —
-                    </th>
-                    {blocoTurnos.map((t) => (
-                      <th
-                        key={`meta-${t.id}`}
-                        className="min-w-[210px] border-r border-slate-200 px-2.5 py-1.5 text-center last:border-r-0"
-                      >
-                        <div className="text-[11px] font-bold uppercase tracking-wide text-slate-800">
-                          {t.subtitulo || '—'}
-                        </div>
-                        {t.educador && (
-                          <div className="text-[10px] font-medium text-slate-500">
-                            Educador: {t.educador}
-                          </div>
-                        )}
-                      </th>
-                    ))}
+                {hasAnySubtitulo && (
+                  <tr className="border-b border-slate-300">
+                    <th className="w-9 border-r border-slate-700 bg-white px-1 py-1 text-center text-[10px] font-bold text-slate-400" />
+                    {blocoTurnos.map((t) => {
+                      const subStyle = getSubtituloStyle(t.subtitulo);
+                      return (
+                        <th
+                          key={`sub-${t.id}`}
+                          style={{
+                            backgroundColor: t.subtitulo ? subStyle.bg : '#FFFFFF',
+                            color: t.subtitulo ? subStyle.text : '#94A3B8',
+                          }}
+                          className="min-w-[175px] border-r border-slate-300 px-2 py-1 text-center text-[11px] font-bold uppercase tracking-wide last:border-r-0"
+                        >
+                          {t.subtitulo || ''}
+                        </th>
+                      );
+                    })}
+                  </tr>
+                )}
+
+                {hasAnyEducador && (
+                  <tr className="border-b border-slate-300">
+                    <th className="w-9 border-r border-slate-700 bg-white px-1 py-1 text-center text-[10px] font-bold text-slate-400" />
+                    {blocoTurnos.map((t) => {
+                      const edStyle = getEducadorBadgeStyle(t.educador);
+                      return (
+                        <th
+                          key={`ed-${t.id}`}
+                          style={{
+                            backgroundColor: t.educador ? edStyle.bg : '#FFFFFF',
+                            color: t.educador ? edStyle.text : '#94A3B8',
+                          }}
+                          className="min-w-[175px] border-r border-slate-300 px-2 py-1 text-center text-[10px] font-bold uppercase tracking-wide last:border-r-0"
+                        >
+                          {t.educador ? `EDUCADOR: ${t.educador}` : ''}
+                        </th>
+                      );
+                    })}
                   </tr>
                 )}
 
                 <tr>
-                  <th className="w-10 border-b border-r border-slate-300 bg-microlins-blue px-2 py-2.5 text-center text-xs font-bold text-white">
+                  <th className="w-9 border-b border-r border-slate-700 bg-slate-950 px-1.5 py-2 text-center text-xs font-bold text-white">
                     Nº
                   </th>
                   {blocoTurnos.map((t) => {
@@ -270,28 +300,30 @@ export function ClassroomGrid({
                       <th
                         key={t.id}
                         style={{ backgroundColor: bgColor }}
-                        className="min-w-[210px] border-b border-r border-white/25 px-3 py-2 text-center text-white last:border-r-0"
+                        className="min-w-[175px] border-b border-r border-slate-900/25 px-2 py-1.5 text-center text-white last:border-r-0"
                       >
-                        <div className="text-xs font-bold tracking-wide">{t.dia_semana}</div>
-                        <div className="text-[11px] font-semibold opacity-95">{t.horario}</div>
-                        <div className="mt-1 flex items-center justify-center gap-1.5">
+                        <div className="text-xs font-bold tracking-wide leading-tight">
+                          {t.dia_semana}
+                        </div>
+                        <div className="text-[11px] font-semibold leading-tight opacity-95">
+                          {t.horario}
+                        </div>
+                        <div className="mt-0.5 flex items-center justify-center gap-1">
                           <span
-                            className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                            className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-bold leading-none ${
                               lotado
-                                ? 'bg-slate-900/75 text-red-200'
-                                : 'bg-white/20 text-white'
+                                ? 'bg-slate-950/65 text-red-200'
+                                : 'text-white/95'
                             }`}
                           >
-                            {lotado
-                              ? 'LOTADO (0 vagas)'
-                              : `Vagas livres: ${resumo.vagasLivres}`}
+                            {lotado ? 'VAGAS LIVRES: 0' : `VAGAS LIVRES: ${resumo.vagasLivres}`}
                           </span>
                           {resumo.reposicoesVencidas > 0 && (
                             <span
                               title={`${resumo.reposicoesVencidas} reposição(ões) com data vencida`}
-                              className="inline-flex items-center gap-0.5 rounded-full bg-red-900/90 px-1.5 py-0.5 text-[10px] font-bold text-white"
+                              className="inline-flex items-center gap-0.5 rounded-full bg-red-950/90 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white"
                             >
-                              <AlertTriangle className="h-3 w-3" />
+                              <AlertTriangle className="h-2.5 w-2.5" />
                               {resumo.reposicoesVencidas}
                             </span>
                           )}
@@ -304,11 +336,8 @@ export function ClassroomGrid({
 
               <tbody>
                 {Array.from({ length: maxRows }, (_, idx) => idx + 1).map((linha) => (
-                  <tr
-                    key={linha}
-                    className="border-b border-slate-100 last:border-b-0 hover:bg-slate-50/50"
-                  >
-                    <td className="border-r border-slate-200 bg-slate-50 px-2 py-1 text-center text-[11px] font-semibold text-slate-400">
+                  <tr key={linha} className="border-b border-slate-400/70 last:border-b-0">
+                    <td className="border-r border-slate-700 bg-slate-950 px-1.5 py-0.5 text-center text-[11px] font-bold text-white">
                       {linha}
                     </td>
 
@@ -317,7 +346,7 @@ export function ClassroomGrid({
                         return (
                           <td
                             key={`${turno.id}-${linha}`}
-                            className="border-r border-slate-200 bg-slate-100/70 last:border-r-0"
+                            className="border-r border-slate-300 bg-slate-100 last:border-r-0"
                           />
                         );
                       }
@@ -337,13 +366,32 @@ export function ClassroomGrid({
                       const isRep =
                         aloc?.tipo_celula === 'aluno' &&
                         normalizeText(aloc.modalidade) === 'reposicao';
+                      const destaqueVermelho = aloc
+                        ? isDestaqueVermelho(aloc, hojeISO, config.aluno_novo_dias)
+                        : false;
                       const effectiveAttrs = aloc
                         ? getEffectiveAtributos(aloc, hojeISO, config.aluno_novo_dias)
                         : [];
 
+                      const pastelBg = getDiaPastelBg(turno.dia_semana);
+                      let tdStyle: React.CSSProperties = { backgroundColor: pastelBg };
+                      if (isDragOver || isSel) {
+                        tdStyle = { backgroundColor: '#DBEAFE' };
+                      } else if (vencida) {
+                        tdStyle = { backgroundColor: '#FEE2E2' };
+                      } else if (matchesFilter && filterActive) {
+                        tdStyle = { backgroundColor: '#FEF3C7' };
+                      }
+
+                      const classicSummary =
+                        isAluno && aloc
+                          ? buildCellDisplaySummary(aloc, hojeISO, config.aluno_novo_dias)
+                          : '';
+
                       return (
                         <td
                           key={k}
+                          style={tdStyle}
                           draggable={Boolean(aloc)}
                           onDragStart={() => {
                             if (aloc) setDragSource({ turnoId: turno.id, linha });
@@ -379,96 +427,135 @@ export function ClassroomGrid({
                               alocacao: aloc,
                             });
                           }}
-                          className={`group relative h-10 border-r border-slate-200 px-2 py-1 align-middle transition-colors last:border-r-0 ${
-                            isDragOver
-                              ? 'bg-blue-100/80 ring-2 ring-inset ring-microlins-blue'
-                              : isSel
-                                ? 'bg-blue-50/90 ring-2 ring-inset ring-microlins-blue'
-                                : vencida
-                                  ? 'bg-red-50/70'
-                                  : isBlocked
-                                    ? 'bg-slate-100/80'
-                                    : matchesFilter && filterActive
-                                      ? 'bg-amber-50 ring-1 ring-inset ring-amber-400'
-                                      : 'bg-white'
-                          } ${dimmed ? 'opacity-30' : ''}`}
+                          title={
+                            isBlocked
+                              ? 'Vaga bloqueada (clique direito para desbloquear)'
+                              : classicSummary || 'Duplo clique para adicionar aluno'
+                          }
+                          className={`group relative border-r border-slate-400/70 align-middle transition-colors last:border-r-0 ${
+                            isClassic ? 'h-8 px-1.5 py-0.5' : 'h-10 px-2 py-1'
+                          } ${
+                            isDragOver || isSel
+                              ? 'ring-2 ring-inset ring-microlins-blue'
+                              : matchesFilter && filterActive
+                                ? 'ring-1 ring-inset ring-amber-500'
+                                : ''
+                          } ${dimmed ? 'opacity-25' : ''}`}
                         >
                           {isBlocked ? (
-                            <div className="flex items-center justify-center gap-1 text-[11px] font-semibold text-slate-400">
-                              <Lock className="h-3 w-3" />
-                              <span>Bloqueada (X)</span>
-                            </div>
+                            isClassic ? (
+                              <div className="flex items-center justify-center text-xs font-semibold text-slate-800">
+                                X
+                              </div>
+                            ) : (
+                              <div className="flex items-center justify-center gap-1 text-[11px] font-semibold text-slate-500">
+                                <Lock className="h-3 w-3" />
+                                <span>Bloqueada (X)</span>
+                              </div>
+                            )
                           ) : isAluno && aloc ? (
-                            <div className="flex items-start justify-between gap-1">
-                              <div className="min-w-0 flex-1">
-                                <div className="flex items-center gap-1">
-                                  <span
-                                    className={`truncate text-xs font-semibold leading-tight ${
-                                      vencida
-                                        ? 'text-red-800'
-                                        : isRep
-                                          ? 'text-red-700'
-                                          : 'text-slate-900'
-                                    }`}
-                                    title={aloc.nome_aluno || ''}
-                                  >
-                                    {aloc.nome_aluno}
-                                  </span>
-                                  {isRep && aloc.reposicao_status === 'compareceu' && (
-                                    <CheckCircle2
-                                      className="h-3 w-3 shrink-0 text-emerald-600"
-                                      aria-label="Compareceu na reposição"
-                                    />
+                            isClassic ? (
+                              <div className="flex items-center justify-center gap-1 text-center">
+                                {vencida && (
+                                  <AlertTriangle
+                                    className="h-3 w-3 shrink-0 text-red-700"
+                                    aria-label="Reposição vencida"
+                                  />
+                                )}
+                                <span
+                                  className={`text-[11px] leading-tight line-clamp-2 ${
+                                    vencida
+                                      ? 'font-bold text-red-800'
+                                      : destaqueVermelho
+                                        ? 'font-semibold text-[#B91C1C]'
+                                        : 'font-medium text-slate-900'
+                                  }`}
+                                >
+                                  {classicSummary}
+                                </span>
+                                {isRep && aloc.reposicao_status === 'compareceu' && (
+                                  <CheckCircle2
+                                    className="h-3 w-3 shrink-0 text-emerald-700"
+                                    aria-label="Compareceu na reposição"
+                                  />
+                                )}
+                              </div>
+                            ) : (
+                              <div className="flex items-start justify-between gap-1">
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-center gap-1">
+                                    <span
+                                      className={`truncate text-xs font-semibold leading-tight ${
+                                        vencida
+                                          ? 'text-red-800'
+                                          : destaqueVermelho
+                                            ? 'text-[#B91C1C]'
+                                            : 'text-slate-900'
+                                      }`}
+                                      title={aloc.nome_aluno || ''}
+                                    >
+                                      {aloc.nome_aluno}
+                                    </span>
+                                    {isRep && aloc.reposicao_status === 'compareceu' && (
+                                      <CheckCircle2
+                                        className="h-3 w-3 shrink-0 text-emerald-600"
+                                        aria-label="Compareceu na reposição"
+                                      />
+                                    )}
+                                  </div>
+
+                                  {(normalizeText(aloc.modalidade) !== 'normal' ||
+                                    effectiveAttrs.length > 0 ||
+                                    aloc.observacao) && (
+                                    <div className="mt-0.5 flex flex-wrap items-center gap-1">
+                                      {aloc.modalidade &&
+                                        normalizeText(aloc.modalidade) !== 'normal' && (
+                                          <span
+                                            style={(() => {
+                                              const st = getAtributoStyle(
+                                                aloc.modalidade,
+                                                atributosConfig
+                                              );
+                                              return { backgroundColor: st.bg, color: st.text };
+                                            })()}
+                                            className="inline-flex items-center gap-0.5 rounded px-1.5 py-0.2 text-[10px] font-semibold leading-4"
+                                          >
+                                            {vencida && <AlertTriangle className="h-2.5 w-2.5" />}
+                                            {aloc.modalidade}
+                                            {aloc.data_reposicao
+                                              ? ` ${formatarDataCurta(aloc.data_reposicao)}`
+                                              : ''}
+                                          </span>
+                                        )}
+
+                                      {effectiveAttrs.map((attr) => {
+                                        const st = getAtributoStyle(attr, atributosConfig);
+                                        return (
+                                          <span
+                                            key={attr}
+                                            style={{ backgroundColor: st.bg, color: st.text }}
+                                            className="inline-flex rounded px-1.5 py-0.2 text-[10px] font-semibold leading-4"
+                                          >
+                                            {attr}
+                                          </span>
+                                        );
+                                      })}
+
+                                      {aloc.observacao && (
+                                        <span
+                                          className="truncate max-w-[140px] rounded bg-white/80 px-1.5 py-0.2 text-[10px] font-medium text-slate-700 leading-4"
+                                          title={aloc.observacao}
+                                        >
+                                          {aloc.observacao}
+                                        </span>
+                                      )}
+                                    </div>
                                   )}
                                 </div>
 
-                                {(normalizeText(aloc.modalidade) !== 'normal' ||
-                                  effectiveAttrs.length > 0 ||
-                                  aloc.observacao) && (
-                                  <div className="mt-0.5 flex flex-wrap items-center gap-1">
-                                    {aloc.modalidade && normalizeText(aloc.modalidade) !== 'normal' && (
-                                      <span
-                                        style={(() => {
-                                          const st = getAtributoStyle(aloc.modalidade, atributosConfig);
-                                          return { backgroundColor: st.bg, color: st.text };
-                                        })()}
-                                        className="inline-flex items-center gap-0.5 rounded px-1.5 py-0.2 text-[10px] font-semibold leading-4"
-                                      >
-                                        {vencida && <AlertTriangle className="h-2.5 w-2.5" />}
-                                        {aloc.modalidade}
-                                        {aloc.data_reposicao
-                                          ? ` ${formatarDataCurta(aloc.data_reposicao)}`
-                                          : ''}
-                                      </span>
-                                    )}
-
-                                    {effectiveAttrs.map((attr) => {
-                                      const st = getAtributoStyle(attr, atributosConfig);
-                                      return (
-                                        <span
-                                          key={attr}
-                                          style={{ backgroundColor: st.bg, color: st.text }}
-                                          className="inline-flex rounded px-1.5 py-0.2 text-[10px] font-semibold leading-4"
-                                        >
-                                          {attr}
-                                        </span>
-                                      );
-                                    })}
-
-                                    {aloc.observacao && (
-                                      <span
-                                        className="truncate max-w-[140px] rounded bg-slate-100 px-1.5 py-0.2 text-[10px] font-medium text-slate-600 leading-4"
-                                        title={aloc.observacao}
-                                      >
-                                        {aloc.observacao}
-                                      </span>
-                                    )}
-                                  </div>
-                                )}
+                                <GripVertical className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400 opacity-0 transition-opacity group-hover:opacity-100 cursor-grab" />
                               </div>
-
-                              <GripVertical className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-300 opacity-0 transition-opacity group-hover:opacity-100 cursor-grab" />
-                            </div>
+                            )
                           ) : (
                             <button
                               type="button"
@@ -476,7 +563,7 @@ export function ClassroomGrid({
                                 e.stopPropagation();
                                 onOpenEditor(turno, linha, null);
                               }}
-                              className="flex h-full w-full items-center justify-center opacity-0 transition-opacity group-hover:opacity-100 text-[11px] font-medium text-slate-400 hover:text-microlins-blue"
+                              className="flex h-full w-full items-center justify-center opacity-0 transition-opacity group-hover:opacity-100 text-[11px] font-medium text-slate-600 hover:text-microlins-blue"
                             >
                               <Plus className="mr-0.5 h-3 w-3" />
                               Adicionar
