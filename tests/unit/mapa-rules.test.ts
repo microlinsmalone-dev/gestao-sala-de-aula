@@ -10,7 +10,9 @@ import {
   formatOnlineDayHeader,
   getContrastTextColor,
   getDiaPastelBg,
+  getEducadorBadgeStyle,
   getEffectiveAtributos,
+  getSubtituloStyle,
   INITIAL_FILTROS,
   isAlunoNovoAtivo,
   isDestaqueVermelho,
@@ -189,6 +191,11 @@ describe('Regras do Mapa de Aula (mapa-rules)', () => {
     expect(getContrastTextColor('#674EA7')).toBe('#FFFFFF');
     expect(formatEducadorHeader('Amanda')).toBe('EDUCADORA: AMANDA');
     expect(formatEducadorHeader('Malone')).toBe('EDUCADOR: MALONE');
+    expect(getEducadorBadgeStyle('Malone')).toEqual({ bg: '#34D399', text: '#052E16' });
+    expect(getEducadorBadgeStyle('Pyetra')).toEqual({ bg: '#A64D79', text: '#FFFFFF' });
+    expect(getSubtituloStyle('INGLÊS', 'Amanda')).toEqual({ bg: '#F472B6', text: '#0F172A' });
+    expect(getSubtituloStyle('ROBÓTICA', 'Pyetra')).toEqual({ bg: '#A64D79', text: '#FFFFFF' });
+    expect(getSubtituloStyle(null)).toEqual({ bg: '#F1F5F9', text: '#64748B' });
   });
 
   it('separa e recompoe horario e dispositivo de Aula Online sem perder observacoes', () => {

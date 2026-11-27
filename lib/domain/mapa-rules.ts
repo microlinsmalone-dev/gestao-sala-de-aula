@@ -91,11 +91,11 @@ export function getEducadorBadgeStyle(educador: string | null | undefined): {
   text: string;
 } {
   const n = normalizeText(educador);
-  if (!n) return { bg: '#F8FAFC', text: '#64748B' };
-  if (n.includes('malone')) return { bg: '#4ADE80', text: '#052E16' };
+  if (!n) return { bg: '#F1F5F9', text: '#64748B' };
+  if (n.includes('malone')) return { bg: '#34D399', text: '#052E16' };
   if (n.includes('pyetra')) return { bg: '#A64D79', text: '#FFFFFF' };
   if (n.includes('amanda') || n.includes('maria eduarda')) {
-    return { bg: '#FF4DFF', text: '#0F172A' };
+    return { bg: '#F472B6', text: '#0F172A' };
   }
   if (n.includes('antonio')) return { bg: '#67E8F9', text: '#0F172A' };
   if (n.includes('cleber')) return { bg: '#FEF3C7', text: '#92400E' };
@@ -111,9 +111,9 @@ export function getSubtituloStyle(
   text: string;
 } {
   const n = normalizeText(subtitulo);
-  if (!n) return { bg: '#F8FAFC', text: '#64748B' };
-  if (n.includes('ingles')) return { bg: '#FF4DFF', text: '#0F172A' };
-  if (n.includes('kids')) return { bg: '#FF9900', text: '#0F172A' };
+  if (!n) return { bg: '#F1F5F9', text: '#64748B' };
+  if (n.includes('ingles')) return { bg: '#F472B6', text: '#0F172A' };
+  if (n.includes('kids')) return { bg: '#FB923C', text: '#0F172A' };
   if (n.includes('robotica') || n.includes('nova alianca')) {
     if (educador?.trim()) {
       return getEducadorBadgeStyle(educador);
@@ -123,7 +123,7 @@ export function getSubtituloStyle(
   if (educador?.trim()) {
     return getEducadorBadgeStyle(educador);
   }
-  return { bg: '#F8FAFC', text: '#0F172A' };
+  return { bg: '#F1F5F9', text: '#0F172A' };
 }
 
 export const DEFAULT_CONFIG: ConfiguracaoMapa = {

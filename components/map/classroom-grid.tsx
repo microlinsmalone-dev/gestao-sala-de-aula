@@ -1,7 +1,18 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, GripVertical, Lock, Plus } from 'lucide-react';
+import {
+  AlertTriangle,
+  Ban,
+  CheckCircle2,
+  Copy,
+  GripVertical,
+  Lock,
+  Plus,
+  Scissors,
+  Trash2,
+  X,
+} from 'lucide-react';
 import type {
   Alocacao,
   AtributoConfig,
@@ -47,6 +58,7 @@ interface ClassroomGridProps {
   fitColumns?: boolean;
   salaTipo?: TipoSala;
   modalOpen?: boolean;
+  locateTarget?: (CellAddress & { nonce: number }) | null;
   clipboard: ClipboardPayload | null;
   onCopy: (addresses: CellAddress[], mode: 'copy' | 'cut') => void;
   onPaste: (target: CellAddress, maxCapacidade: number) => Promise<void>;
@@ -78,6 +90,7 @@ export function ClassroomGrid({
   fitColumns = true,
   salaTipo = 'grade',
   modalOpen = false,
+  locateTarget = null,
   clipboard,
   onCopy,
   onPaste,
@@ -189,6 +202,24 @@ export function ClassroomGrid({
     window.addEventListener('mouseup', stopSelect);
     return () => window.removeEventListener('mouseup', stopSelect);
   }, [mouseSelecting]);
+
+  useEffect(() => {
+    if (!locateTarget) return;
+    if (!turnoById.has(locateTarget.turnoId)) return;
+    const addr: CellAddress = {
+      turnoId: locateTarget.turnoId,
+      linha: locateTarget.linha,
+    };
+    setSelected([addr]);
+    setAnchor(addr);
+    setFocusCell(addr);
+    requestAnimationFrame(() => {
+      const el = document.querySelector(`[data-cell-key="${cellKey(addr.turnoId, addr.linha)}"]`);
+      if (el instanceof HTMLElement) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+      }
+    });
+  }, [locateTarget, turnoById]);
 
   const handleCellClick = useCallback(
     (e: React.MouseEvent, turno: Turno, linha: number) => {
@@ -453,7 +484,7 @@ export function ClassroomGrid({
           <div
             key={blocoOrdem}
             id={`mapa-bloco-${blocoOrdem}`}
-            className="scroll-mt-24 overflow-x-auto rounded-xl border border-slate-700 bg-white shadow-sm"
+            className="scroll-mt-36 md:scroll-mt-24 overflow-x-auto rounded-xl border border-slate-700 bg-white shadow-sm"
           >
             <table
               className={`w-full border-collapse text-left ${useFixedCols ? 'lg:table-fixed' : ''}`}
@@ -461,14 +492,14 @@ export function ClassroomGrid({
               <thead>
                 {hasAnySubtitulo && (
                   <tr className="border-b border-slate-700">
-                    <th className="sticky left-0 z-10 w-9 border-r border-slate-700 bg-white px-1 py-1 text-center text-[10px] font-bold text-slate-400" />
+                    <th className="sticky left-0 z-10 w-9 border-r border-slate-700 bg-[#F1F5F9] px-1 py-1 text-center text-[10px] font-bold text-slate-400" />
                     {blocoTurnos.map((t) => {
                       const subStyle = getSubtituloStyle(t.subtitulo, t.educador);
                       return (
                         <th
                           key={`sub-${t.id}`}
                           style={{
-                            backgroundColor: t.subtitulo ? subStyle.bg : '#F8FAFC',
+                            backgroundColor: t.subtitulo ? subStyle.bg : '#F1F5F9',
                             color: t.subtitulo ? subStyle.text : '#94A3B8',
                           }}
                           className={`${colMinWidth} border-r border-slate-700 px-2 py-1 text-center text-[11px] font-bold uppercase tracking-wide last:border-r-0`}
@@ -482,14 +513,14 @@ export function ClassroomGrid({
 
                 {hasAnyEducador && (
                   <tr className="border-b border-slate-700">
-                    <th className="sticky left-0 z-10 w-9 border-r border-slate-700 bg-white px-1 py-1 text-center text-[10px] font-bold text-slate-400" />
+                    <th className="sticky left-0 z-10 w-9 border-r border-slate-700 bg-[#F1F5F9] px-1 py-1 text-center text-[10px] font-bold text-slate-400" />
                     {blocoTurnos.map((t) => {
                       const edStyle = getEducadorBadgeStyle(t.educador);
                       return (
                         <th
                           key={`ed-${t.id}`}
                           style={{
-                            backgroundColor: t.educador ? edStyle.bg : '#F8FAFC',
+                            backgroundColor: t.educador ? edStyle.bg : '#F1F5F9',
                             color: t.educador ? edStyle.text : '#94A3B8',
                           }}
                           className={`${colMinWidth} border-r border-slate-700 px-2 py-1 text-center text-[10px] font-bold uppercase tracking-wide last:border-r-0`}
@@ -927,6 +958,65 @@ export function ClassroomGrid({
           </div>
         );
       })}
+
+      {selected.length >= 2 && (
+        <div className="fixed bottom-4 left-1/2 z-40 flex -translate-x-1/2 flex-wrap items-center gap-2 rounded-full border border-slate-700 bg-slate-900 px-4 py-2 text-xs text-white shadow-xl">
+          <span className="font-bold text-blue-200">
+            {selected.length} células selecionadas
+          </span>
+          <span className="text-slate-600">|</span>
+          <button
+            type="button"
+            onClick={() => onCopy(selected, 'copy')}
+            className="inline-flex items-center gap-1 rounded-full bg-slate-800 px-2.5 py-1 font-medium hover:bg-slate-700"
+          >
+            <Copy className="h-3.5 w-3.5" />
+            Copiar
+          </button>
+          <button
+            type="button"
+            onClick={() => onCopy(selected, 'cut')}
+            className="inline-flex items-center gap-1 rounded-full bg-slate-800 px-2.5 py-1 font-medium hover:bg-slate-700"
+          >
+            <Scissors className="h-3.5 w-3.5" />
+            Recortar
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              void (async () => {
+                for (const addr of selected) {
+                  await onToggleBloqueio(addr.turnoId, addr.linha);
+                }
+              })();
+            }}
+            className="inline-flex items-center gap-1 rounded-full bg-slate-800 px-2.5 py-1 font-medium hover:bg-slate-700"
+          >
+            <Ban className="h-3.5 w-3.5" />
+            Bloquear X
+          </button>
+          <button
+            type="button"
+            onClick={() => onClearCells(selected)}
+            className="inline-flex items-center gap-1 rounded-full bg-red-600 px-2.5 py-1 font-semibold hover:bg-red-700"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            Limpar
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setSelected([]);
+              setAnchor(null);
+              setFocusCell(null);
+            }}
+            title="Cancelar seleção (Esc)"
+            className="inline-flex items-center rounded-full p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
 
       {contextMenu && (
         <CellContextMenu

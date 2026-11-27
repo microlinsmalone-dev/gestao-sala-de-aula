@@ -4,10 +4,12 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   AlertTriangle,
+  BarChart3,
   CalendarClock,
   Columns2,
   Download,
   Filter,
+  HelpCircle,
   Loader2,
   Maximize2,
   Radio,
@@ -21,10 +23,12 @@ import {
 } from 'lucide-react';
 import { useClassroomMap, type SaveAlocacaoInput } from '@/lib/hooks/useClassroomMap';
 import {
+  alocacaoCombinaFiltro,
   calcularResumoMapa,
   calcularResumoTurno,
   DIAS_SEMANA_ORDEM,
   getHojeISO,
+  hasActiveCellFilter,
   INITIAL_FILTROS,
   normalizeDiaSemana,
   normalizeText,
@@ -33,6 +37,7 @@ import { exportSalaToExcel } from '@/lib/excel/mapa-exporter';
 import type { Alocacao, CellAddress, ClipboardPayload, MapaFiltros, Turno } from '@/types/sala';
 import { ClassroomGrid, type MapViewMode } from '@/components/map/classroom-grid';
 import { CellEditorModal } from '@/components/map/cell-editor-modal';
+import { PainelResumoModal } from '@/components/map/painel-resumo-modal';
 import { SetupBanner } from '@/components/ui/setup-banner';
 import { useToast } from '@/components/ui/toast';
 
@@ -67,6 +72,9 @@ export default function MapaDeAulaPage() {
   const [viewMode, setViewMode] = useState<MapViewMode>('classico');
   const [fitColumns, setFitColumns] = useState<boolean>(true);
   const [clipboard, setClipboard] = useState<ClipboardPayload | null>(null);
+  const [showResumo, setShowResumo] = useState(false);
+  const [showAtalhos, setShowAtalhos] = useState(false);
+  const [locateTarget, setLocateTarget] = useState<(CellAddress & { nonce: number }) | null>(null);
   const [editorState, setEditorState] = useState<{
     open: boolean;
     turno: Turno | null;
@@ -159,22 +167,38 @@ export default function MapaDeAulaPage() {
       grouped.set(t.bloco_ordem, list);
     }
 
+    const cellFilterOn = hasActiveCellFilter(filtros);
+
     return Array.from(grouped.entries())
       .sort((a, b) => a[0] - b[0])
       .map(([blocoOrdem, list]) => {
         const ordered = [...list].sort((a, b) => a.ordem - b.ordem);
         const days: string[] = [];
+        let matchCount = 0;
+
         for (const t of ordered) {
           const norm = normalizeDiaSemana(t.dia_semana);
           const label = dayShortMap[norm] || norm;
           if (!days.includes(label)) days.push(label);
+
+          if (cellFilterOn) {
+            for (const a of alocByTurno.get(t.id) || []) {
+              if (
+                a.linha <= t.capacidade &&
+                alocacaoCombinaFiltro(a, filtros, hojeISO, config.aluno_novo_dias)
+              ) {
+                matchCount += 1;
+              }
+            }
+          }
         }
         return {
           blocoOrdem,
           label: days.join(' / '),
+          matchCount: cellFilterOn ? matchCount : null,
         };
       });
-  }, [salaTurnos, salaAlocacoes, filtros.diaSemana, filtros.educador, filtros.apenasVagasLivres, hojeISO]);
+  }, [salaTurnos, salaAlocacoes, filtros, hojeISO, config.aluno_novo_dias]);
 
   const handleCopy = useCallback(
     (addresses: CellAddress[], mode: 'copy' | 'cut') => {
@@ -454,6 +478,15 @@ export default function MapaDeAulaPage() {
 
           <button
             type="button"
+            onClick={() => setShowResumo(true)}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-semibold text-microlins-blue hover:bg-blue-100"
+          >
+            <BarChart3 className="h-3.5 w-3.5" />
+            Resumo e Reposições
+          </button>
+
+          <button
+            type="button"
             disabled={!canUndo}
             onClick={handleUndo}
             title={undoLabel ? `Desfazer ${undoLabel} (Ctrl+Z)` : 'Desfazer última alteração (Ctrl+Z)'}
@@ -462,6 +495,73 @@ export default function MapaDeAulaPage() {
             <Undo2 className="h-3.5 w-3.5" />
             Desfazer
           </button>
+
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setShowAtalhos((p) => !p)}
+              title="Ver atalhos de teclado da planilha"
+              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-medium transition-colors ${
+                showAtalhos
+                  ? 'border-microlins-blue bg-blue-50 text-microlins-blue'
+                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              <HelpCircle className="h-3.5 w-3.5" />
+              Atalhos
+            </button>
+
+            {showAtalhos && (
+              <>
+                <div
+                  className="fixed inset-0 z-30"
+                  onClick={() => setShowAtalhos(false)}
+                />
+                <div className="absolute right-0 top-full z-40 mt-1.5 w-80 rounded-xl border border-slate-200 bg-white p-3.5 text-xs shadow-xl">
+                  <div className="mb-2 flex items-center justify-between border-b border-slate-100 pb-1.5">
+                    <span className="font-bold text-slate-900">Atalhos e Conforto de Edição</span>
+                    <button
+                      type="button"
+                      onClick={() => setShowAtalhos(false)}
+                      className="rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                  <dl className="space-y-1.5 text-slate-600">
+                    <div className="flex justify-between gap-2">
+                      <dt className="font-semibold text-slate-800">Setas / Tab</dt>
+                      <dd className="text-right">Navegar entre vagas e turnos</dd>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <dt className="font-semibold text-slate-800">Shift + Setas / Arraste</dt>
+                      <dd className="text-right">Selecionar várias células</dd>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <dt className="font-semibold text-slate-800">Digitar direto / Enter</dt>
+                      <dd className="text-right">Lançar ou editar aluno</dd>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <dt className="font-semibold text-slate-800">Ctrl+C / Ctrl+X / Ctrl+V</dt>
+                      <dd className="text-right">Copiar, recortar e colar</dd>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <dt className="font-semibold text-slate-800">Ctrl+B</dt>
+                      <dd className="text-right">Bloquear / desbloquear X</dd>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <dt className="font-semibold text-slate-800">Ctrl+Z</dt>
+                      <dd className="text-right">Desfazer última ação</dd>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <dt className="font-semibold text-slate-800">Del / Esc</dt>
+                      <dd className="text-right">Limpar / cancelar seleção</dd>
+                    </div>
+                  </dl>
+                </div>
+              </>
+            )}
+          </div>
 
           <button
             type="button"
@@ -518,29 +618,39 @@ export default function MapaDeAulaPage() {
                 {activeSala?.nome}
               </span>
 
-              <button
-                type="button"
-                onClick={() =>
-                  setFiltros((prev) => ({
-                    ...prev,
-                    modalidade: normalizeText(prev.modalidade) === 'reposicao' ? '' : 'Reposição',
-                  }))
-                }
-                title="Clique para filtrar somente reposições agendadas"
-                className={`mx-auto inline-flex items-center gap-2 rounded-lg px-3 py-0.5 transition-colors ${
-                  normalizeText(filtros.modalidade) === 'reposicao'
-                    ? 'bg-[#1D4ED8] ring-2 ring-white/80'
-                    : 'hover:bg-[#3163B8]'
-                }`}
-              >
-                <CalendarClock className="h-4 w-4 shrink-0 text-blue-100" />
-                <span className="text-xs font-extrabold uppercase tracking-wider sm:text-sm">
-                  REPOSIÇÕES AGENDADAS: {resumoSala.reposicoesAgendadas}
-                </span>
-                <span className="rounded bg-white/20 px-1.5 py-0.5 text-[11px] font-semibold text-white">
-                  {resumoGlobal.reposicoesAgendadas} unidade
-                </span>
-              </button>
+              <div className="mx-auto flex flex-wrap items-center justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setFiltros((prev) => ({
+                      ...prev,
+                      modalidade:
+                        normalizeText(prev.modalidade) === 'reposicao' ? '' : 'Reposição',
+                    }))
+                  }
+                  title="Clique para filtrar somente reposições agendadas"
+                  className={`inline-flex items-center gap-2 rounded-lg px-3 py-0.5 transition-colors ${
+                    normalizeText(filtros.modalidade) === 'reposicao'
+                      ? 'bg-[#1D4ED8] ring-2 ring-white/80'
+                      : 'hover:bg-[#3163B8]'
+                  }`}
+                >
+                  <CalendarClock className="h-4 w-4 shrink-0 text-blue-100" />
+                  <span className="text-xs font-extrabold uppercase tracking-wider sm:text-sm">
+                    REPOSIÇÕES AGENDADAS: {resumoSala.reposicoesAgendadas}
+                  </span>
+                  <span className="rounded bg-white/20 px-1.5 py-0.5 text-[11px] font-semibold text-white">
+                    {resumoGlobal.reposicoesAgendadas} unidade
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowResumo(true)}
+                  className="rounded-md border border-white/30 bg-white/15 px-2 py-0.5 text-[11px] font-semibold text-white hover:bg-white/25"
+                >
+                  Ver lista
+                </button>
+              </div>
 
               <span className="hidden items-center gap-1.5 text-[11px] font-semibold text-blue-100 sm:inline-flex">
                 <Users className="h-3.5 w-3.5" />
@@ -833,20 +943,39 @@ export default function MapaDeAulaPage() {
               {blocosNavegacao.length > 1 && (
                 <div className="flex flex-wrap items-center gap-1">
                   <span className="text-[11px] font-medium text-slate-400">Ir para:</span>
-                  {blocosNavegacao.map((b) => (
-                    <button
-                      key={b.blocoOrdem}
-                      type="button"
-                      onClick={() => {
-                        document
-                          .getElementById(`mapa-bloco-${b.blocoOrdem}`)
-                          ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                      }}
-                      className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-slate-700 hover:border-microlins-blue hover:bg-blue-50 hover:text-microlins-blue"
-                    >
-                      {b.label}
-                    </button>
-                  ))}
+                  {blocosNavegacao.map((b) => {
+                    const hasFilterCount = b.matchCount !== null;
+                    const hasMatches = (b.matchCount || 0) > 0;
+                    return (
+                      <button
+                        key={b.blocoOrdem}
+                        type="button"
+                        onClick={() => {
+                          document
+                            .getElementById(`mapa-bloco-${b.blocoOrdem}`)
+                            ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        }}
+                        className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-semibold transition-colors ${
+                          hasFilterCount
+                            ? hasMatches
+                              ? 'border-amber-400 bg-amber-50 text-amber-900 hover:bg-amber-100'
+                              : 'border-slate-200 bg-slate-50 text-slate-400 hover:text-slate-600'
+                            : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-microlins-blue hover:bg-blue-50 hover:text-microlins-blue'
+                        }`}
+                      >
+                        <span>{b.label}</span>
+                        {hasFilterCount && (
+                          <span
+                            className={`rounded px-1 text-[10px] font-bold ${
+                              hasMatches ? 'bg-amber-200 text-amber-950' : 'bg-slate-200 text-slate-500'
+                            }`}
+                          >
+                            {b.matchCount}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -863,7 +992,8 @@ export default function MapaDeAulaPage() {
             viewMode={viewMode}
             fitColumns={fitColumns}
             salaTipo={activeSala?.tipo}
-            modalOpen={editorState.open}
+            modalOpen={editorState.open || showResumo}
+            locateTarget={locateTarget}
             clipboard={clipboard}
             onCopy={handleCopy}
             onPaste={handlePaste}
@@ -899,6 +1029,34 @@ export default function MapaDeAulaPage() {
               { turnoId: editorState.turno.id, linha: editorState.linha },
             ]);
           }
+        }}
+      />
+
+      {/* Painel de Resumo e Central de Reposições */}
+      <PainelResumoModal
+        open={showResumo}
+        onClose={() => setShowResumo(false)}
+        activeSala={activeSala}
+        salas={salas}
+        turnos={turnos}
+        alocacoes={alocacoes}
+        atributosConfig={atributosConfig}
+        alunoNovoDiasPadrao={config.aluno_novo_dias}
+        onMarkReposicaoCompareceu={handleMarkReposicaoCompareceu}
+        onLocateCell={(salaId, turnoId, linha) => {
+          setShowResumo(false);
+          setSelectedSalaId(salaId);
+          setFiltros(INITIAL_FILTROS);
+          setLocateTarget({ turnoId, linha, nonce: Date.now() });
+        }}
+        onApplyQuickFilter={(patch) => {
+          setShowResumo(false);
+          setFiltros({
+            ...INITIAL_FILTROS,
+            modalidade: patch.modalidade || '',
+            atributo: patch.atributo || '',
+            educador: patch.educador || '',
+          });
         }}
       />
     </div>
