@@ -89,6 +89,15 @@ export default function MapaDeAulaPage() {
     }
   }, [salas, selectedSalaId]);
 
+  useEffect(() => {
+    if (!showAtalhos) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowAtalhos(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [showAtalhos]);
+
   const activeSala = useMemo(
     () => salas.find((s) => s.id === selectedSalaId) || salas[0] || null,
     [salas, selectedSalaId]
@@ -466,6 +475,11 @@ export default function MapaDeAulaPage() {
           )}
 
           <span
+            title={
+              realtimeStatus === 'connected'
+                ? 'Sincronização em tempo real ativa entre computadores'
+                : 'Sincronização manual'
+            }
             className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${
               realtimeStatus === 'connected'
                 ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
@@ -473,16 +487,17 @@ export default function MapaDeAulaPage() {
             }`}
           >
             <Radio className="h-3 w-3" />
-            {realtimeStatus === 'connected' ? 'Tempo real ativo' : 'Sincronização manual'}
+            {realtimeStatus === 'connected' ? 'Tempo real' : 'Manual'}
           </span>
 
           <button
             type="button"
             onClick={() => setShowResumo(true)}
+            title="Abrir Painel de Resumo e Central de Reposições"
             className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-semibold text-microlins-blue hover:bg-blue-100"
           >
             <BarChart3 className="h-3.5 w-3.5" />
-            Resumo e Reposições
+            Resumo
           </button>
 
           <button
@@ -496,76 +511,24 @@ export default function MapaDeAulaPage() {
             Desfazer
           </button>
 
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setShowAtalhos((p) => !p)}
-              title="Ver atalhos de teclado da planilha"
-              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-medium transition-colors ${
-                showAtalhos
-                  ? 'border-microlins-blue bg-blue-50 text-microlins-blue'
-                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-              }`}
-            >
-              <HelpCircle className="h-3.5 w-3.5" />
-              Atalhos
-            </button>
-
-            {showAtalhos && (
-              <>
-                <div
-                  className="fixed inset-0 z-30"
-                  onClick={() => setShowAtalhos(false)}
-                />
-                <div className="absolute right-0 top-full z-40 mt-1.5 w-80 rounded-xl border border-slate-200 bg-white p-3.5 text-xs shadow-xl">
-                  <div className="mb-2 flex items-center justify-between border-b border-slate-100 pb-1.5">
-                    <span className="font-bold text-slate-900">Atalhos e Conforto de Edição</span>
-                    <button
-                      type="button"
-                      onClick={() => setShowAtalhos(false)}
-                      className="rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                  <dl className="space-y-1.5 text-slate-600">
-                    <div className="flex justify-between gap-2">
-                      <dt className="font-semibold text-slate-800">Setas / Tab</dt>
-                      <dd className="text-right">Navegar entre vagas e turnos</dd>
-                    </div>
-                    <div className="flex justify-between gap-2">
-                      <dt className="font-semibold text-slate-800">Shift + Setas / Arraste</dt>
-                      <dd className="text-right">Selecionar várias células</dd>
-                    </div>
-                    <div className="flex justify-between gap-2">
-                      <dt className="font-semibold text-slate-800">Digitar direto / Enter</dt>
-                      <dd className="text-right">Lançar ou editar aluno</dd>
-                    </div>
-                    <div className="flex justify-between gap-2">
-                      <dt className="font-semibold text-slate-800">Ctrl+C / Ctrl+X / Ctrl+V</dt>
-                      <dd className="text-right">Copiar, recortar e colar</dd>
-                    </div>
-                    <div className="flex justify-between gap-2">
-                      <dt className="font-semibold text-slate-800">Ctrl+B</dt>
-                      <dd className="text-right">Bloquear / desbloquear X</dd>
-                    </div>
-                    <div className="flex justify-between gap-2">
-                      <dt className="font-semibold text-slate-800">Ctrl+Z</dt>
-                      <dd className="text-right">Desfazer última ação</dd>
-                    </div>
-                    <div className="flex justify-between gap-2">
-                      <dt className="font-semibold text-slate-800">Del / Esc</dt>
-                      <dd className="text-right">Limpar / cancelar seleção</dd>
-                    </div>
-                  </dl>
-                </div>
-              </>
-            )}
-          </div>
+          <button
+            type="button"
+            onClick={() => setShowAtalhos((p) => !p)}
+            title="Ver atalhos de teclado da planilha"
+            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-medium transition-colors ${
+              showAtalhos
+                ? 'border-microlins-blue bg-blue-50 text-microlins-blue'
+                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+            }`}
+          >
+            <HelpCircle className="h-3.5 w-3.5" />
+            Atalhos
+          </button>
 
           <button
             type="button"
             onClick={refresh}
+            title="Recarregar dados do Supabase"
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
           >
             <RefreshCw className="h-3.5 w-3.5" />
@@ -576,10 +539,11 @@ export default function MapaDeAulaPage() {
             <button
               type="button"
               onClick={() => exportSalaToExcel(activeSala, salaTurnos, salaAlocacoes, config)}
+              title="Exportar sala atual para planilha Excel"
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
             >
               <Download className="h-3.5 w-3.5" />
-              Exportar Excel
+              Excel
             </button>
           )}
         </div>
@@ -992,7 +956,7 @@ export default function MapaDeAulaPage() {
             viewMode={viewMode}
             fitColumns={fitColumns}
             salaTipo={activeSala?.tipo}
-            modalOpen={editorState.open || showResumo}
+            modalOpen={editorState.open || showResumo || showAtalhos}
             locateTarget={locateTarget}
             clipboard={clipboard}
             onCopy={handleCopy}
@@ -1059,6 +1023,62 @@ export default function MapaDeAulaPage() {
           });
         }}
       />
+
+      {/* Card Centralizado de Atalhos de Teclado */}
+      {showAtalhos && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/35 p-4"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setShowAtalhos(false);
+          }}
+        >
+          <div className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-4 text-xs shadow-2xl">
+            <div className="mb-2.5 flex items-center justify-between border-b border-slate-100 pb-2">
+              <span className="text-sm font-bold text-slate-900">
+                Atalhos e Conforto de Edição
+              </span>
+              <button
+                type="button"
+                aria-label="Fechar atalhos"
+                onClick={() => setShowAtalhos(false)}
+                className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <dl className="space-y-2 text-slate-600">
+              <div className="flex justify-between gap-2">
+                <dt className="font-semibold text-slate-800">Setas / Tab</dt>
+                <dd className="text-right">Navegar entre vagas e turnos</dd>
+              </div>
+              <div className="flex justify-between gap-2">
+                <dt className="font-semibold text-slate-800">Shift + Setas / Arraste</dt>
+                <dd className="text-right">Selecionar várias células</dd>
+              </div>
+              <div className="flex justify-between gap-2">
+                <dt className="font-semibold text-slate-800">Digitar direto / Enter</dt>
+                <dd className="text-right">Lançar ou editar aluno</dd>
+              </div>
+              <div className="flex justify-between gap-2">
+                <dt className="font-semibold text-slate-800">Ctrl+C / Ctrl+X / Ctrl+V</dt>
+                <dd className="text-right">Copiar, recortar e colar</dd>
+              </div>
+              <div className="flex justify-between gap-2">
+                <dt className="font-semibold text-slate-800">Ctrl+B</dt>
+                <dd className="text-right">Bloquear / desbloquear X</dd>
+              </div>
+              <div className="flex justify-between gap-2">
+                <dt className="font-semibold text-slate-800">Ctrl+Z</dt>
+                <dd className="text-right">Desfazer última ação</dd>
+              </div>
+              <div className="flex justify-between gap-2">
+                <dt className="font-semibold text-slate-800">Del / Esc</dt>
+                <dd className="text-right">Limpar / cancelar seleção</dd>
+              </div>
+            </dl>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
