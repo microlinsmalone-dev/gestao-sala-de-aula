@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { checkSalaSchemaReady, supabase } from '@/lib/supabase/client';
 import {
   DEFAULT_ATRIBUTOS,
@@ -37,6 +37,17 @@ export interface SaveAlocacaoInput {
   aluno_novo_expira_em: string | null;
 }
 
+export interface UndoSnapshot {
+  turno_id: string;
+  linha: number;
+  previous: Alocacao | null;
+}
+
+export interface UndoEntry {
+  label: string;
+  snapshots: UndoSnapshot[];
+}
+
 export interface SaveTurnoInput {
   id?: string;
   sala_id: string;
@@ -64,6 +75,13 @@ export function useClassroomMap() {
   const [config, setConfig] = useState<ConfiguracaoMapa>(DEFAULT_CONFIG);
   const [fichasNomes, setFichasNomes] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [undoStack, setUndoStack] = useState<UndoEntry[]>([]);
+
+  const alocacoesRef = useRef<Alocacao[]>(alocacoes);
+  alocacoesRef.current = alocacoes;
+
+  const undoStackRef = useRef<UndoEntry[]>(undoStack);
+  undoStackRef.current = undoStack;
 
   const fetchAll = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -228,48 +246,74 @@ export function useClassroomMap() {
     return Array.from(set.values()).sort((a, b) => a.localeCompare(b, 'pt-BR'));
   }, [turnos]);
 
-  const upsertAlocacao = useCallback(
-    async (input: SaveAlocacaoInput) => {
-      const hasAlunoNovo = input.atributos.some((a) => normalizeText(a) === 'aluno novo');
-      const payload = {
-        ...input,
-        nome_aluno: input.tipo_celula === 'bloqueado' ? null : input.nome_aluno?.trim() || null,
-        aluno_novo_inicio:
-          hasAlunoNovo && !input.aluno_novo_inicio && !input.aluno_novo_expira_em
-            ? getHojeISO()
-            : hasAlunoNovo
-              ? input.aluno_novo_inicio
-              : null,
-        aluno_novo_expira_em: hasAlunoNovo ? input.aluno_novo_expira_em : null,
-        reposicao_status:
-          normalizeText(input.modalidade) === 'reposicao'
-            ? input.reposicao_status || 'pendente'
-            : null,
-      };
+  const pushUndo = useCallback((label: string, addresses: CellAddress[]) => {
+    const seen = new Set<string>();
+    const currentMap = new Map<string, Alocacao>();
+    for (const a of alocacoesRef.current) {
+      currentMap.set(`${a.turno_id}::${a.linha}`, a);
+    }
 
-      const { data, error: err } = await supabase
-        .from('sala_alocacoes')
-        .upsert(payload, { onConflict: 'turno_id,linha' })
-        .select()
-        .single();
-
-      if (err) throw err;
-      const saved = {
-        ...(data as Alocacao),
-        atributos: Array.isArray((data as Alocacao).atributos) ? (data as Alocacao).atributos : [],
-      };
-      setAlocacoes((prev) => {
-        const filtered = prev.filter(
-          (item) => !(item.turno_id === saved.turno_id && item.linha === saved.linha)
-        );
-        return [...filtered, saved];
+    const snapshots: UndoSnapshot[] = [];
+    for (const addr of addresses) {
+      const key = `${addr.turnoId}::${addr.linha}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const existing = currentMap.get(key);
+      snapshots.push({
+        turno_id: addr.turnoId,
+        linha: addr.linha,
+        previous: existing
+          ? {
+              ...existing,
+              atributos: Array.isArray(existing.atributos) ? [...existing.atributos] : [],
+            }
+          : null,
       });
-      return saved;
-    },
-    []
-  );
+    }
 
-  const clearCells = useCallback(async (addresses: CellAddress[]) => {
+    if (snapshots.length === 0) return;
+    setUndoStack((prev) => [...prev.slice(-19), { label, snapshots }]);
+  }, []);
+
+  const upsertRaw = useCallback(async (input: SaveAlocacaoInput) => {
+    const hasAlunoNovo = input.atributos.some((a) => normalizeText(a) === 'aluno novo');
+    const payload = {
+      ...input,
+      nome_aluno: input.tipo_celula === 'bloqueado' ? null : input.nome_aluno?.trim() || null,
+      aluno_novo_inicio:
+        hasAlunoNovo && !input.aluno_novo_inicio && !input.aluno_novo_expira_em
+          ? getHojeISO()
+          : hasAlunoNovo
+            ? input.aluno_novo_inicio
+            : null,
+      aluno_novo_expira_em: hasAlunoNovo ? input.aluno_novo_expira_em : null,
+      reposicao_status:
+        normalizeText(input.modalidade) === 'reposicao'
+          ? input.reposicao_status || 'pendente'
+          : null,
+    };
+
+    const { data, error: err } = await supabase
+      .from('sala_alocacoes')
+      .upsert(payload, { onConflict: 'turno_id,linha' })
+      .select()
+      .single();
+
+    if (err) throw err;
+    const saved = {
+      ...(data as Alocacao),
+      atributos: Array.isArray((data as Alocacao).atributos) ? (data as Alocacao).atributos : [],
+    };
+    setAlocacoes((prev) => {
+      const filtered = prev.filter(
+        (item) => !(item.turno_id === saved.turno_id && item.linha === saved.linha)
+      );
+      return [...filtered, saved];
+    });
+    return saved;
+  }, []);
+
+  const deleteRaw = useCallback(async (addresses: CellAddress[]) => {
     if (addresses.length === 0) return;
     await Promise.all(
       addresses.map((addr) =>
@@ -288,14 +332,53 @@ export function useClassroomMap() {
     );
   }, []);
 
+  const upsertAlocacao = useCallback(
+    async (
+      input: SaveAlocacaoInput,
+      options?: { skipUndo?: boolean; undoLabel?: string }
+    ) => {
+      if (!options?.skipUndo) {
+        pushUndo(options?.undoLabel || 'Edição de célula', [
+          { turnoId: input.turno_id, linha: input.linha },
+        ]);
+      }
+      return upsertRaw(input);
+    },
+    [pushUndo, upsertRaw]
+  );
+
+  const clearCells = useCallback(
+    async (addresses: CellAddress[], options?: { skipUndo?: boolean }) => {
+      if (addresses.length === 0) return;
+      if (!options?.skipUndo) {
+        const hasAnyExisting = addresses.some((addr) =>
+          alocacoesRef.current.some((a) => a.turno_id === addr.turnoId && a.linha === addr.linha)
+        );
+        if (hasAnyExisting) {
+          pushUndo(
+            addresses.length > 1 ? `Limpar ${addresses.length} células` : 'Limpar célula',
+            addresses
+          );
+        }
+      }
+      await deleteRaw(addresses);
+    },
+    [deleteRaw, pushUndo]
+  );
+
   const toggleBloqueio = useCallback(
     async (turnoId: string, linha: number) => {
-      const existing = alocacoes.find((a) => a.turno_id === turnoId && a.linha === linha);
+      const existing = alocacoesRef.current.find(
+        (a) => a.turno_id === turnoId && a.linha === linha
+      );
+      pushUndo(existing?.tipo_celula === 'bloqueado' ? 'Desbloquear vaga' : 'Bloquear vaga (X)', [
+        { turnoId, linha },
+      ]);
       if (existing?.tipo_celula === 'bloqueado') {
-        await clearCells([{ turnoId, linha }]);
+        await deleteRaw([{ turnoId, linha }]);
         return;
       }
-      await upsertAlocacao({
+      await upsertRaw({
         turno_id: turnoId,
         linha,
         tipo_celula: 'bloqueado',
@@ -309,7 +392,7 @@ export function useClassroomMap() {
         aluno_novo_expira_em: null,
       });
     },
-    [alocacoes, clearCells, upsertAlocacao]
+    [deleteRaw, pushUndo, upsertRaw]
   );
 
   const pasteClipboard = useCallback(
@@ -335,32 +418,45 @@ export function useClassroomMap() {
 
       if (payloads.length === 0) return;
 
+      const destAddresses = payloads.map((p) => ({ turnoId: p.turno_id, linha: p.linha }));
+      const toDelete =
+        clipboard.mode === 'cut'
+          ? clipboard.sourceAddresses.filter(
+              (src) => !payloads.some((p) => p.turno_id === src.turnoId && p.linha === src.linha)
+            )
+          : [];
+
+      pushUndo(clipboard.mode === 'cut' ? 'Recortar e colar' : 'Colar células', [
+        ...destAddresses,
+        ...toDelete,
+      ]);
+
       for (const p of payloads) {
-        await upsertAlocacao(p);
+        await upsertRaw(p);
       }
 
-      if (clipboard.mode === 'cut') {
-        // Remove apenas origens que não coincidem com destinos recém-colados
-        const toDelete = clipboard.sourceAddresses.filter(
-          (src) => !payloads.some((p) => p.turno_id === src.turnoId && p.linha === src.linha)
-        );
-        if (toDelete.length > 0) {
-          await clearCells(toDelete);
-        }
+      if (toDelete.length > 0) {
+        await deleteRaw(toDelete);
       }
     },
-    [clearCells, upsertAlocacao]
+    [deleteRaw, pushUndo, upsertRaw]
   );
 
   const moveCell = useCallback(
     async (from: CellAddress, to: CellAddress) => {
       if (from.turnoId === to.turnoId && from.linha === to.linha) return;
-      const source = alocacoes.find((a) => a.turno_id === from.turnoId && a.linha === from.linha);
+      const source = alocacoesRef.current.find(
+        (a) => a.turno_id === from.turnoId && a.linha === from.linha
+      );
       if (!source) return;
 
-      const destination = alocacoes.find((a) => a.turno_id === to.turnoId && a.linha === to.linha);
+      const destination = alocacoesRef.current.find(
+        (a) => a.turno_id === to.turnoId && a.linha === to.linha
+      );
 
-      await upsertAlocacao({
+      pushUndo('Mover aluno', [from, to]);
+
+      await upsertRaw({
         turno_id: to.turnoId,
         linha: to.linha,
         tipo_celula: source.tipo_celula,
@@ -375,7 +471,7 @@ export function useClassroomMap() {
       });
 
       if (destination) {
-        await upsertAlocacao({
+        await upsertRaw({
           turno_id: from.turnoId,
           linha: from.linha,
           tipo_celula: destination.tipo_celula,
@@ -389,11 +485,50 @@ export function useClassroomMap() {
           aluno_novo_expira_em: destination.aluno_novo_expira_em,
         });
       } else {
-        await clearCells([from]);
+        await deleteRaw([from]);
       }
     },
-    [alocacoes, clearCells, upsertAlocacao]
+    [deleteRaw, pushUndo, upsertRaw]
   );
+
+  const undoLastAction = useCallback(async (): Promise<string | null> => {
+    const stack = undoStackRef.current;
+    if (stack.length === 0) return null;
+    const entry = stack[stack.length - 1];
+    setUndoStack((prev) => prev.slice(0, -1));
+
+    const toDelete: CellAddress[] = [];
+    const toRestore: SaveAlocacaoInput[] = [];
+
+    for (const snap of entry.snapshots) {
+      if (!snap.previous) {
+        toDelete.push({ turnoId: snap.turno_id, linha: snap.linha });
+      } else {
+        toRestore.push({
+          turno_id: snap.turno_id,
+          linha: snap.linha,
+          tipo_celula: snap.previous.tipo_celula,
+          nome_aluno: snap.previous.nome_aluno,
+          modalidade: snap.previous.modalidade,
+          atributos: snap.previous.atributos || [],
+          observacao: snap.previous.observacao,
+          data_reposicao: snap.previous.data_reposicao,
+          reposicao_status: snap.previous.reposicao_status,
+          aluno_novo_inicio: snap.previous.aluno_novo_inicio,
+          aluno_novo_expira_em: snap.previous.aluno_novo_expira_em,
+        });
+      }
+    }
+
+    if (toDelete.length > 0) {
+      await deleteRaw(toDelete);
+    }
+    for (const r of toRestore) {
+      await upsertRaw(r);
+    }
+
+    return entry.label;
+  }, [deleteRaw, upsertRaw]);
 
   const saveSala = useCallback(
     async (input: { id?: string; nome: string; tipo: TipoSala; capacidade_padrao: number; ordem?: number }) => {
@@ -587,12 +722,15 @@ export function useClassroomMap() {
     config,
     studentSuggestions,
     educadoresList,
+    canUndo: undoStack.length > 0,
+    undoLabel: undoStack.length > 0 ? undoStack[undoStack.length - 1].label : null,
     refresh: () => fetchAll(false),
     upsertAlocacao,
     clearCells,
     toggleBloqueio,
     pasteClipboard,
     moveCell,
+    undoLastAction,
     saveSala,
     deleteSala,
     saveTurno,

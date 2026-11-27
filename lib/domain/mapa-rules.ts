@@ -440,11 +440,55 @@ export function getAtributoStyle(
   return { bg: '#F1F5F9', text: '#334155' };
 }
 
+export function extractOnlineSlotInfo(observacao: string | null | undefined): {
+  horario: string;
+  complemento: string;
+} {
+  const raw = observacao?.trim() || '';
+  if (!raw) return { horario: '', complemento: '' };
+
+  const match = raw.match(/^(\d{1,2}:\d{2})(?:\s*(?:\||-|·)\s*(.*))?$/);
+  if (!match) {
+    return { horario: '', complemento: raw };
+  }
+
+  const [hh, mm] = match[1].split(':');
+  const horario = `${hh.padStart(2, '0')}:${mm}`;
+  const complemento = (match[2] || '').trim();
+  return { horario, complemento };
+}
+
+export function composeOnlineObservacao(
+  horario: string | null | undefined,
+  complemento: string | null | undefined
+): string | null {
+  const h = horario?.trim() || '';
+  const c = complemento?.trim() || '';
+  if (h && c) return `${h} | ${c}`;
+  if (h) return h;
+  if (c) return c;
+  return null;
+}
+
+export function formatOnlineDayHeader(diaSemana: string): string {
+  const norm = normalizeDiaSemana(diaSemana);
+  if (
+    norm === 'SEGUNDA' ||
+    norm === 'TERÇA' ||
+    norm === 'QUARTA' ||
+    norm === 'QUINTA' ||
+    norm === 'SEXTA'
+  ) {
+    return `${norm}-FEIRA`;
+  }
+  return norm;
+}
+
 export function buildCellDisplaySummary(
   alocacao: Alocacao,
   hojeISO: string = getHojeISO(),
   diasPadrao: number = 30,
-  options?: { hideOnlineModality?: boolean }
+  options?: { hideOnlineModality?: boolean; observacaoOverride?: string | null }
 ): string {
   if (alocacao.tipo_celula === 'bloqueado') return 'X';
   if (!alocacao.nome_aluno?.trim()) return '';
@@ -465,8 +509,12 @@ export function buildCellDisplaySummary(
   for (const attr of attrs) {
     tags.push(attr);
   }
-  if (alocacao.observacao?.trim()) {
-    tags.push(alocacao.observacao.trim());
+  const obsToShow =
+    options?.observacaoOverride !== undefined
+      ? options.observacaoOverride?.trim()
+      : alocacao.observacao?.trim();
+  if (obsToShow) {
+    tags.push(obsToShow);
   }
 
   return tags.length > 0

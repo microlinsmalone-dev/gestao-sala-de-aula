@@ -16,8 +16,10 @@ import {
   alocacaoCombinaFiltro,
   buildCellDisplaySummary,
   calcularResumoTurno,
+  extractOnlineSlotInfo,
   formatarDataCurta,
   formatEducadorHeader,
+  formatOnlineDayHeader,
   getAtributoStyle,
   getContrastTextColor,
   getDiaColor,
@@ -44,15 +46,22 @@ interface ClassroomGridProps {
   viewMode?: MapViewMode;
   fitColumns?: boolean;
   salaTipo?: TipoSala;
+  modalOpen?: boolean;
   clipboard: ClipboardPayload | null;
   onCopy: (addresses: CellAddress[], mode: 'copy' | 'cut') => void;
   onPaste: (target: CellAddress, maxCapacidade: number) => Promise<void>;
-  onOpenEditor: (turno: Turno, linha: number, alocacao: Alocacao | null) => void;
+  onOpenEditor: (
+    turno: Turno,
+    linha: number,
+    alocacao: Alocacao | null,
+    initialTypedText?: string | null
+  ) => void;
   onClearCells: (addresses: CellAddress[]) => Promise<void>;
   onToggleBloqueio: (turnoId: string, linha: number) => Promise<void>;
   onMoveCell: (from: CellAddress, to: CellAddress) => Promise<void>;
   onMarkReposicaoCompareceu: (alocacao: Alocacao) => Promise<void>;
   onQuickReposicao: (alocacao: Alocacao) => Promise<void>;
+  onUndo?: () => Promise<void> | void;
 }
 
 function cellKey(turnoId: string, linha: number) {
@@ -68,6 +77,7 @@ export function ClassroomGrid({
   viewMode = 'classico',
   fitColumns = true,
   salaTipo = 'grade',
+  modalOpen = false,
   clipboard,
   onCopy,
   onPaste,
@@ -77,10 +87,16 @@ export function ClassroomGrid({
   onMoveCell,
   onMarkReposicaoCompareceu,
   onQuickReposicao,
+  onUndo,
 }: ClassroomGridProps) {
   const hojeISO = getHojeISO();
   const [selected, setSelected] = useState<CellAddress[]>([]);
   const [anchor, setAnchor] = useState<CellAddress | null>(null);
+  const [focusCell, setFocusCell] = useState<CellAddress | null>(null);
+  const [mouseSelecting, setMouseSelecting] = useState<{
+    turnoId: string;
+    startLinha: number;
+  } | null>(null);
   const [dragSource, setDragSource] = useState<CellAddress | null>(null);
   const [dragOverKey, setDragOverKey] = useState<string | null>(null);
   const [contextMenu, setContextMenu] = useState<{
@@ -158,6 +174,22 @@ export function ClassroomGrid({
 
   const filterActive = hasActiveCellFilter(filtros);
 
+  const focusAndScrollCell = useCallback((addr: CellAddress) => {
+    requestAnimationFrame(() => {
+      const el = document.querySelector(`[data-cell-key="${cellKey(addr.turnoId, addr.linha)}"]`);
+      if (el instanceof HTMLElement) {
+        el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!mouseSelecting) return;
+    const stopSelect = () => setMouseSelecting(null);
+    window.addEventListener('mouseup', stopSelect);
+    return () => window.removeEventListener('mouseup', stopSelect);
+  }, [mouseSelecting]);
+
   const handleCellClick = useCallback(
     (e: React.MouseEvent, turno: Turno, linha: number) => {
       const addr: CellAddress = { turnoId: turno.id, linha };
@@ -170,6 +202,7 @@ export function ClassroomGrid({
           range.push({ turnoId: turno.id, linha: l });
         }
         setSelected(range);
+        setFocusCell(addr);
         return;
       }
 
@@ -182,29 +215,154 @@ export function ClassroomGrid({
           return [...prev, addr];
         });
         setAnchor(addr);
+        setFocusCell(addr);
         return;
       }
 
       setSelected([addr]);
       setAnchor(addr);
+      setFocusCell(addr);
     },
     [anchor]
   );
 
-  // Atalhos globais Ctrl+C, Ctrl+X, Ctrl+V, Delete, Enter
+  // Navegação completa estilo planilha (Setas, Tab, Escape, Ctrl+C/X/V/Z/B, Delete, digitação direta)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (modalOpen) return;
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+      const modKey = e.ctrlKey || e.metaKey;
+      const keyLower = e.key.toLowerCase();
+
+      if (modKey && !e.shiftKey && keyLower === 'z') {
+        if (onUndo) {
+          e.preventDefault();
+          onUndo();
+        }
+        return;
+      }
+
+      if (e.key === 'Escape') {
+        if (contextMenu) setContextMenu(null);
+        setSelected([]);
+        setAnchor(null);
+        setFocusCell(null);
+        return;
+      }
+
       if (selected.length === 0) return;
 
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') {
+      const cur = focusCell || selected[selected.length - 1];
+      const curTurno = turnoById.get(cur.turnoId);
+      if (!curTurno) return;
+
+      let bIdx = -1;
+      let cIdx = -1;
+      for (let bi = 0; bi < blocos.length; bi++) {
+        const ci = blocos[bi].turnos.findIndex((t) => t.id === cur.turnoId);
+        if (ci !== -1) {
+          bIdx = bi;
+          cIdx = ci;
+          break;
+        }
+      }
+
+      const moveTo = (next: CellAddress) => {
+        setSelected([next]);
+        setAnchor(next);
+        setFocusCell(next);
+        focusAndScrollCell(next);
+      };
+
+      if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+        e.preventDefault();
+        const delta = e.key === 'ArrowUp' ? -1 : 1;
+
+        if (e.shiftKey && anchor && anchor.turnoId === cur.turnoId) {
+          const nextLinha = Math.max(1, Math.min(curTurno.capacidade, cur.linha + delta));
+          const start = Math.min(anchor.linha, nextLinha);
+          const end = Math.max(anchor.linha, nextLinha);
+          const range: CellAddress[] = [];
+          for (let l = start; l <= end; l++) {
+            range.push({ turnoId: cur.turnoId, linha: l });
+          }
+          const head = { turnoId: cur.turnoId, linha: nextLinha };
+          setSelected(range);
+          setFocusCell(head);
+          focusAndScrollCell(head);
+          return;
+        }
+
+        const candidate = cur.linha + delta;
+        if (candidate >= 1 && candidate <= curTurno.capacidade) {
+          moveTo({ turnoId: curTurno.id, linha: candidate });
+        } else if (delta < 0 && bIdx > 0) {
+          const prevTurnos = blocos[bIdx - 1].turnos;
+          const targetTurno = prevTurnos[Math.min(cIdx, prevTurnos.length - 1)];
+          if (targetTurno) moveTo({ turnoId: targetTurno.id, linha: targetTurno.capacidade });
+        } else if (delta > 0 && bIdx >= 0 && bIdx < blocos.length - 1) {
+          const nextTurnos = blocos[bIdx + 1].turnos;
+          const targetTurno = nextTurnos[Math.min(cIdx, nextTurnos.length - 1)];
+          if (targetTurno) moveTo({ turnoId: targetTurno.id, linha: 1 });
+        }
+        return;
+      }
+
+      if (e.key === 'ArrowLeft' || (e.key === 'Tab' && e.shiftKey)) {
+        e.preventDefault();
+        if (bIdx === -1) return;
+        const curBlockTurnos = blocos[bIdx].turnos;
+        if (cIdx > 0) {
+          const targetTurno = curBlockTurnos[cIdx - 1];
+          moveTo({
+            turnoId: targetTurno.id,
+            linha: Math.min(cur.linha, targetTurno.capacidade),
+          });
+        } else if (e.key === 'Tab' && bIdx > 0) {
+          const prevTurnos = blocos[bIdx - 1].turnos;
+          const targetTurno = prevTurnos[prevTurnos.length - 1];
+          if (targetTurno) {
+            moveTo({
+              turnoId: targetTurno.id,
+              linha: Math.min(cur.linha, targetTurno.capacidade),
+            });
+          }
+        }
+        return;
+      }
+
+      if (e.key === 'ArrowRight' || (e.key === 'Tab' && !e.shiftKey)) {
+        e.preventDefault();
+        if (bIdx === -1) return;
+        const curBlockTurnos = blocos[bIdx].turnos;
+        if (cIdx < curBlockTurnos.length - 1) {
+          const targetTurno = curBlockTurnos[cIdx + 1];
+          moveTo({
+            turnoId: targetTurno.id,
+            linha: Math.min(cur.linha, targetTurno.capacidade),
+          });
+        } else if (e.key === 'Tab' && bIdx < blocos.length - 1) {
+          const nextTurnos = blocos[bIdx + 1].turnos;
+          const targetTurno = nextTurnos[0];
+          if (targetTurno) {
+            moveTo({
+              turnoId: targetTurno.id,
+              linha: Math.min(cur.linha, targetTurno.capacidade),
+            });
+          }
+        }
+        return;
+      }
+
+      if (modKey && keyLower === 'c') {
         e.preventDefault();
         onCopy(selected, 'copy');
-      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'x') {
+      } else if (modKey && keyLower === 'x') {
         e.preventDefault();
         onCopy(selected, 'cut');
-      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v') {
+      } else if (modKey && keyLower === 'v') {
         if (!clipboard) return;
         e.preventDefault();
         const target = selected[0];
@@ -212,22 +370,59 @@ export function ClassroomGrid({
         if (t) {
           onPaste(target, t.capacidade);
         }
+      } else if (modKey && keyLower === 'b') {
+        e.preventDefault();
+        void (async () => {
+          for (const addr of selected) {
+            await onToggleBloqueio(addr.turnoId, addr.linha);
+          }
+        })();
       } else if (e.key === 'Delete' || e.key === 'Backspace') {
         e.preventDefault();
         onClearCells(selected);
-      } else if (e.key === 'Enter' && selected.length === 1) {
+      } else if ((e.key === 'Enter' || e.key === 'F2') && selected.length === 1) {
         e.preventDefault();
         const s = selected[0];
         const t = turnoById.get(s.turnoId);
         if (t) {
           onOpenEditor(t, s.linha, alocMap.get(cellKey(s.turnoId, s.linha)) || null);
         }
+      } else if (
+        selected.length === 1 &&
+        !modKey &&
+        !e.altKey &&
+        e.key.length === 1 &&
+        !/^\s$/.test(e.key)
+      ) {
+        e.preventDefault();
+        const s = selected[0];
+        const t = turnoById.get(s.turnoId);
+        if (t) {
+          onOpenEditor(t, s.linha, alocMap.get(cellKey(s.turnoId, s.linha)) || null, e.key);
+        }
       }
     };
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [selected, clipboard, turnoById, alocMap, onCopy, onPaste, onClearCells, onOpenEditor]);
+  }, [
+    modalOpen,
+    selected,
+    anchor,
+    focusCell,
+    blocos,
+    clipboard,
+    contextMenu,
+    turnoById,
+    alocMap,
+    onCopy,
+    onPaste,
+    onClearCells,
+    onToggleBloqueio,
+    onOpenEditor,
+    onUndo,
+    focusAndScrollCell,
+  ]);
 
   if (blocos.length === 0) {
     return (
@@ -252,12 +447,13 @@ export function ClassroomGrid({
         const isClassic = viewMode === 'classico';
         const useFixedCols = isClassic && fitColumns;
         const colMinWidth = useFixedCols ? 'min-w-[130px] lg:min-w-0' : 'min-w-[175px]';
+        const onlineDayMinWidth = useFixedCols ? 'min-w-[145px] lg:min-w-0' : 'min-w-[190px]';
 
         return (
           <div
             key={blocoOrdem}
             id={`mapa-bloco-${blocoOrdem}`}
-            className="scroll-mt-16 overflow-x-auto rounded-xl border border-slate-700 bg-white shadow-sm"
+            className="scroll-mt-24 overflow-x-auto rounded-xl border border-slate-700 bg-white shadow-sm"
           >
             <table
               className={`w-full border-collapse text-left ${useFixedCols ? 'lg:table-fixed' : ''}`}
@@ -306,9 +502,11 @@ export function ClassroomGrid({
                 )}
 
                 <tr>
-                  <th className="sticky left-0 z-10 w-9 border-b border-r border-slate-800 bg-black px-1.5 py-2 text-center text-xs font-bold text-white">
-                    Nº
-                  </th>
+                  {!isOnlineSala && (
+                    <th className="sticky left-0 z-10 w-9 border-b border-r border-slate-800 bg-black px-1.5 py-2 text-center text-xs font-bold text-white">
+                      Nº
+                    </th>
+                  )}
                   {blocoTurnos.map((t) => {
                     const resumo = calcularResumoTurno(t, alocByTurno.get(t.id) || [], hojeISO);
                     const bgColor = getDiaColor(t.dia_semana, config.cores_dias);
@@ -317,7 +515,7 @@ export function ClassroomGrid({
                     const showHorario =
                       !isOnlineSala || normalizeText(t.horario) !== 'online';
 
-                    return (
+                    const dayHeaderTh = (
                       <th
                         key={t.id}
                         style={{
@@ -326,10 +524,10 @@ export function ClassroomGrid({
                           textShadow:
                             fgColor === '#FFFFFF' ? '0 1px 1px rgba(0,0,0,0.35)' : undefined,
                         }}
-                        className={`${colMinWidth} border-b border-r border-slate-700 px-2 py-1.5 text-center last:border-r-0`}
+                        className={`${isOnlineSala ? onlineDayMinWidth : colMinWidth} border-b border-r border-slate-700 px-2 py-1.5 text-center last:border-r-0`}
                       >
                         <div className="text-xs font-extrabold tracking-wide leading-tight">
-                          {t.dia_semana}
+                          {isOnlineSala ? formatOnlineDayHeader(t.dia_semana) : t.dia_semana}
                         </div>
                         {showHorario && (
                           <div className="text-[11px] font-bold leading-tight opacity-95">
@@ -360,6 +558,19 @@ export function ClassroomGrid({
                         </div>
                       </th>
                     );
+
+                    if (isOnlineSala) {
+                      return (
+                        <React.Fragment key={t.id}>
+                          <th className="w-14 border-b border-r border-slate-700 bg-[#434343] px-1 py-2 text-center text-[11px] font-bold text-white">
+                            Horário
+                          </th>
+                          {dayHeaderTh}
+                        </React.Fragment>
+                      );
+                    }
+
+                    return dayHeaderTh;
                   })}
                 </tr>
               </thead>
@@ -367,12 +578,22 @@ export function ClassroomGrid({
               <tbody>
                 {Array.from({ length: maxRows }, (_, idx) => idx + 1).map((linha) => (
                   <tr key={linha} className="border-b border-slate-400/90 last:border-b-0">
-                    <td className="sticky left-0 z-10 border-r border-slate-800 bg-black px-1.5 py-0.5 text-center text-[11px] font-bold text-white">
-                      {linha}
-                    </td>
+                    {!isOnlineSala && (
+                      <td className="sticky left-0 z-10 border-r border-slate-800 bg-black px-1.5 py-0.5 text-center text-[11px] font-bold text-white">
+                        {linha}
+                      </td>
+                    )}
 
                     {blocoTurnos.map((turno) => {
                       if (linha > turno.capacidade) {
+                        if (isOnlineSala) {
+                          return (
+                            <React.Fragment key={`${turno.id}-${linha}`}>
+                              <td className="w-14 border-r border-slate-700 bg-[#434343]/75" />
+                              <td className="border-r border-slate-300 bg-slate-100 last:border-r-0" />
+                            </React.Fragment>
+                          );
+                        }
                         return (
                           <td
                             key={`${turno.id}-${linha}`}
@@ -403,7 +624,14 @@ export function ClassroomGrid({
                         ? getEffectiveAtributos(aloc, hojeISO, config.aluno_novo_dias)
                         : [];
 
-                      const pastelBg = getDiaPastelBg(turno.dia_semana);
+                      const onlineSlot =
+                        isOnlineSala && isAluno && aloc
+                          ? extractOnlineSlotInfo(aloc.observacao)
+                          : { horario: '', complemento: '' };
+
+                      const pastelBg = isOnlineSala
+                        ? '#FFFFFF'
+                        : getDiaPastelBg(turno.dia_semana);
                       let tdStyle: React.CSSProperties = {
                         backgroundColor: isBlocked ? '#E2E8F0' : pastelBg,
                       };
@@ -417,16 +645,49 @@ export function ClassroomGrid({
 
                       const classicSummary =
                         isAluno && aloc
-                          ? buildCellDisplaySummary(aloc, hojeISO, config.aluno_novo_dias, {
-                              hideOnlineModality: isOnlineSala,
-                            })
+                          ? buildCellDisplaySummary(
+                              aloc,
+                              hojeISO,
+                              config.aluno_novo_dias,
+                              isOnlineSala
+                                ? {
+                                    hideOnlineModality: true,
+                                    observacaoOverride: onlineSlot.complemento || null,
+                                  }
+                                : undefined
+                            )
                           : '';
 
-                      return (
+                      const studentCellTd = (
                         <td
                           key={k}
+                          data-cell-key={k}
                           style={tdStyle}
                           draggable={Boolean(aloc)}
+                          onMouseDown={(e) => {
+                            if (
+                              !aloc &&
+                              e.button === 0 &&
+                              !e.shiftKey &&
+                              !e.ctrlKey &&
+                              !e.metaKey
+                            ) {
+                              setMouseSelecting({ turnoId: turno.id, startLinha: linha });
+                            }
+                          }}
+                          onMouseEnter={() => {
+                            if (mouseSelecting && mouseSelecting.turnoId === turno.id) {
+                              const start = Math.min(mouseSelecting.startLinha, linha);
+                              const end = Math.max(mouseSelecting.startLinha, linha);
+                              const range: CellAddress[] = [];
+                              for (let l = start; l <= end; l++) {
+                                range.push({ turnoId: turno.id, linha: l });
+                              }
+                              setSelected(range);
+                              setAnchor({ turnoId: turno.id, linha: mouseSelecting.startLinha });
+                              setFocusCell({ turnoId: turno.id, linha });
+                            }
+                          }}
                           onDragStart={() => {
                             if (aloc) setDragSource({ turnoId: turno.id, linha });
                           }}
@@ -452,6 +713,7 @@ export function ClassroomGrid({
                             if (!selectedSet.has(k)) {
                               setSelected([{ turnoId: turno.id, linha }]);
                               setAnchor({ turnoId: turno.id, linha });
+                              setFocusCell({ turnoId: turno.id, linha });
                             }
                             setContextMenu({
                               x: e.clientX,
@@ -464,7 +726,7 @@ export function ClassroomGrid({
                           title={
                             isBlocked
                               ? 'Vaga bloqueada (clique direito para desbloquear)'
-                              : classicSummary || 'Duplo clique para adicionar aluno'
+                              : classicSummary || 'Duplo clique ou comece a digitar para adicionar aluno'
                           }
                           className={`group relative border-r border-slate-400/90 align-middle transition-colors last:border-r-0 ${
                             isClassic ? 'min-h-[34px] px-1.5 py-1' : 'min-h-[42px] px-2 py-1.5'
@@ -496,46 +758,17 @@ export function ClassroomGrid({
                                     aria-label="Reposição vencida"
                                   />
                                 )}
-                                {(() => {
-                                  if (isOnlineSala && aloc.observacao) {
-                                    const timeMatch = aloc.observacao.match(
-                                      /^(\d{1,2}:\d{2})\s*(?:\|\s*(.*))?$/
-                                    );
-                                    if (timeMatch) {
-                                      const hora = timeMatch[1];
-                                      const dispositivo = timeMatch[2]?.trim();
-                                      return (
-                                        <span
-                                          className={`text-[11px] leading-tight line-clamp-2 ${
-                                            vencida
-                                              ? 'font-bold text-red-800'
-                                              : destaqueVermelho
-                                                ? 'font-semibold text-[#990000]'
-                                                : 'font-medium text-slate-900'
-                                          }`}
-                                        >
-                                          <strong className="text-microlins-blue">{hora}</strong>
-                                          {' · '}
-                                          {aloc.nome_aluno}
-                                          {dispositivo ? ` (${dispositivo})` : ''}
-                                        </span>
-                                      );
-                                    }
-                                  }
-                                  return (
-                                    <span
-                                      className={`text-[11px] leading-tight line-clamp-2 ${
-                                        vencida
-                                          ? 'font-bold text-red-800'
-                                          : destaqueVermelho
-                                            ? 'font-semibold text-[#990000]'
-                                            : 'font-medium text-slate-900'
-                                      }`}
-                                    >
-                                      {classicSummary}
-                                    </span>
-                                  );
-                                })()}
+                                <span
+                                  className={`text-[11px] leading-tight line-clamp-2 ${
+                                    vencida
+                                      ? 'font-bold text-red-800'
+                                      : destaqueVermelho
+                                        ? 'font-semibold text-[#990000]'
+                                        : 'font-medium text-slate-900'
+                                  }`}
+                                >
+                                  {classicSummary}
+                                </span>
                                 {isRep && aloc.reposicao_status === 'compareceu' && (
                                   <CheckCircle2
                                     className="h-3 w-3 shrink-0 text-emerald-700"
@@ -569,10 +802,11 @@ export function ClassroomGrid({
 
                                   {(normalizeText(aloc.modalidade) !== 'normal' ||
                                     effectiveAttrs.length > 0 ||
-                                    aloc.observacao) && (
+                                    (isOnlineSala ? onlineSlot.complemento : aloc.observacao)) && (
                                     <div className="mt-0.5 flex flex-wrap items-center gap-1">
                                       {aloc.modalidade &&
-                                        normalizeText(aloc.modalidade) !== 'normal' && (
+                                        normalizeText(aloc.modalidade) !== 'normal' &&
+                                        !(isOnlineSala && normalizeText(aloc.modalidade) === 'online') && (
                                           <span
                                             style={(() => {
                                               const st = getAtributoStyle(
@@ -604,12 +838,18 @@ export function ClassroomGrid({
                                         );
                                       })}
 
-                                      {aloc.observacao && (
+                                      {(isOnlineSala ? onlineSlot.complemento : aloc.observacao) && (
                                         <span
-                                          className="truncate max-w-[140px] rounded bg-white/80 px-1.5 py-0.2 text-[10px] font-medium text-slate-700 leading-4"
-                                          title={aloc.observacao}
+                                          className="truncate max-w-[140px] rounded bg-slate-100 px-1.5 py-0.2 text-[10px] font-medium text-slate-700 leading-4"
+                                          title={
+                                            (isOnlineSala
+                                              ? onlineSlot.complemento
+                                              : aloc.observacao) || ''
+                                          }
                                         >
-                                          {aloc.observacao}
+                                          {isOnlineSala
+                                            ? onlineSlot.complemento
+                                            : aloc.observacao}
                                         </span>
                                       )}
                                     </div>
@@ -634,6 +874,51 @@ export function ClassroomGrid({
                           )}
                         </td>
                       );
+
+                      if (isOnlineSala) {
+                        return (
+                          <React.Fragment key={k}>
+                            <td
+                              onClick={(e) => handleCellClick(e, turno, linha)}
+                              onDoubleClick={() => onOpenEditor(turno, linha, aloc)}
+                              onContextMenu={(e) => {
+                                e.preventDefault();
+                                if (!selectedSet.has(k)) {
+                                  setSelected([{ turnoId: turno.id, linha }]);
+                                  setAnchor({ turnoId: turno.id, linha });
+                                  setFocusCell({ turnoId: turno.id, linha });
+                                }
+                                setContextMenu({
+                                  x: e.clientX,
+                                  y: e.clientY,
+                                  turno,
+                                  linha,
+                                  alocacao: aloc,
+                                });
+                              }}
+                              title={
+                                onlineSlot.horario
+                                  ? `Horário ${onlineSlot.horario} (duplo clique para editar)`
+                                  : 'Definir horário online (duplo clique)'
+                              }
+                              className={`w-14 cursor-pointer border-r border-slate-700 px-1 py-1 text-center text-[11px] font-bold transition-colors ${
+                                isDragOver || isSel
+                                  ? 'bg-[#2B4B7E] text-white ring-2 ring-inset ring-blue-300'
+                                  : vencida
+                                    ? 'bg-[#7F1D1D] text-white'
+                                    : onlineSlot.horario
+                                      ? 'bg-[#434343] text-white'
+                                      : 'bg-[#434343] text-slate-400 font-normal'
+                              } ${dimmed ? 'opacity-40' : ''}`}
+                            >
+                              {onlineSlot.horario || '—'}
+                            </td>
+                            {studentCellTd}
+                          </React.Fragment>
+                        );
+                      }
+
+                      return studentCellTd;
                     })}
                   </tr>
                 ))}

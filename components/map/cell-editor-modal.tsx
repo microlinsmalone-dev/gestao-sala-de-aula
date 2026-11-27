@@ -1,10 +1,30 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Ban, Calendar, Check, Trash2, X } from 'lucide-react';
+import { Ban, Calendar, Check, Clock, Laptop, Trash2, X } from 'lucide-react';
 import type { Alocacao, AtributoConfig, ReposicaoStatus, Turno } from '@/types/sala';
 import type { SaveAlocacaoInput } from '@/lib/hooks/useClassroomMap';
-import { addDaysISO, getHojeISO, normalizeText } from '@/lib/domain/mapa-rules';
+import {
+  addDaysISO,
+  composeOnlineObservacao,
+  extractOnlineSlotInfo,
+  getHojeISO,
+  normalizeText,
+} from '@/lib/domain/mapa-rules';
+
+const ONLINE_HORARIOS_RAPIDOS = [
+  '08:00',
+  '09:00',
+  '10:00',
+  '12:00',
+  '14:00',
+  '16:00',
+  '18:00',
+  '19:00',
+  '20:00',
+];
+
+const ONLINE_DISPOSITIVOS_RAPIDOS = ['Celular', 'Notebook', 'Computador'];
 
 interface CellEditorModalProps {
   open: boolean;
@@ -14,6 +34,8 @@ interface CellEditorModalProps {
   atributosConfig: AtributoConfig[];
   studentSuggestions: string[];
   alunoNovoDiasPadrao: number;
+  isOnlineSala?: boolean;
+  initialTypedText?: string | null;
   onClose: () => void;
   onSave: (input: SaveAlocacaoInput) => Promise<void>;
   onClear: () => Promise<void>;
@@ -27,6 +49,8 @@ export function CellEditorModal({
   atributosConfig,
   studentSuggestions,
   alunoNovoDiasPadrao,
+  isOnlineSala = false,
+  initialTypedText = null,
   onClose,
   onSave,
   onClear,
@@ -35,6 +59,8 @@ export function CellEditorModal({
   const [modalidade, setModalidade] = useState('Normal');
   const [atributos, setAtributos] = useState<string[]>([]);
   const [observacao, setObservacao] = useState('');
+  const [horarioOnline, setHorarioOnline] = useState('');
+  const [dispositivoOnline, setDispositivoOnline] = useState('');
   const [dataReposicao, setDataReposicao] = useState('');
   const [reposicaoStatus, setReposicaoStatus] = useState<ReposicaoStatus>('pendente');
   const [alunoNovoExpira, setAlunoNovoExpira] = useState('');
@@ -55,11 +81,31 @@ export function CellEditorModal({
 
   useEffect(() => {
     if (!open) return;
-    if (alocacao && alocacao.tipo_celula === 'aluno') {
+    if (initialTypedText) {
+      setNomeAluno(initialTypedText);
+      setModalidade(isOnlineSala ? 'Online' : 'Normal');
+      setAtributos([]);
+      setObservacao('');
+      setHorarioOnline('');
+      setDispositivoOnline('');
+      setDataReposicao(getHojeISO());
+      setReposicaoStatus('pendente');
+      setAlunoNovoExpira('');
+      setShowSuggestions(true);
+    } else if (alocacao && alocacao.tipo_celula === 'aluno') {
       setNomeAluno(alocacao.nome_aluno || '');
-      setModalidade(alocacao.modalidade || 'Normal');
+      setModalidade(alocacao.modalidade || (isOnlineSala ? 'Online' : 'Normal'));
       setAtributos(Array.isArray(alocacao.atributos) ? alocacao.atributos : []);
-      setObservacao(alocacao.observacao || '');
+      const obsRaw = alocacao.observacao || '';
+      setObservacao(obsRaw);
+      if (isOnlineSala) {
+        const parsed = extractOnlineSlotInfo(obsRaw);
+        setHorarioOnline(parsed.horario);
+        setDispositivoOnline(parsed.complemento);
+      } else {
+        setHorarioOnline('');
+        setDispositivoOnline('');
+      }
       setDataReposicao(alocacao.data_reposicao || '');
       setReposicaoStatus(alocacao.reposicao_status || 'pendente');
       setAlunoNovoExpira(
@@ -68,22 +114,32 @@ export function CellEditorModal({
             ? addDaysISO(alocacao.aluno_novo_inicio, alunoNovoDiasPadrao)
             : '')
       );
+      setShowSuggestions(false);
     } else {
       setNomeAluno('');
-      setModalidade('Normal');
+      setModalidade(isOnlineSala ? 'Online' : 'Normal');
       setAtributos([]);
       setObservacao('');
+      setHorarioOnline('');
+      setDispositivoOnline('');
       setDataReposicao(getHojeISO());
       setReposicaoStatus('pendente');
       setAlunoNovoExpira('');
+      setShowSuggestions(false);
     }
-    setShowSuggestions(false);
     setActiveSuggestionIdx(0);
     setTimeout(() => {
-      inputRef.current?.focus();
-      inputRef.current?.select();
+      const el = inputRef.current;
+      if (!el) return;
+      el.focus();
+      if (initialTypedText) {
+        const len = initialTypedText.length;
+        el.setSelectionRange(len, len);
+      } else {
+        el.select();
+      }
     }, 30);
-  }, [open, alocacao, alunoNovoDiasPadrao]);
+  }, [open, alocacao, alunoNovoDiasPadrao, isOnlineSala, initialTypedText]);
 
   const filteredSuggestions = useMemo(() => {
     const q = normalizeText(nomeAluno);
@@ -121,6 +177,10 @@ export function CellEditorModal({
   const handleSave = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!nomeAluno.trim()) return;
+    const obsFinal = isOnlineSala
+      ? composeOnlineObservacao(horarioOnline, dispositivoOnline)
+      : observacao.trim() || null;
+
     setSaving(true);
     try {
       await onSave({
@@ -130,7 +190,7 @@ export function CellEditorModal({
         nome_aluno: nomeAluno.trim(),
         modalidade,
         atributos,
-        observacao: observacao.trim() || null,
+        observacao: obsFinal,
         data_reposicao: requerData ? dataReposicao || null : null,
         reposicao_status: isReposicao ? reposicaoStatus : null,
         aluno_novo_inicio: hasAlunoNovo ? alocacao?.aluno_novo_inicio || getHojeISO() : null,
@@ -204,7 +264,16 @@ export function CellEditorModal({
           </button>
         </div>
 
-        <form onSubmit={handleSave} className="space-y-4 p-5">
+        <form
+          onSubmit={handleSave}
+          onKeyDown={(e) => {
+            if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+              e.preventDefault();
+              handleSave();
+            }
+          }}
+          className="space-y-4 p-5"
+        >
           {/* Nome do Aluno com Autocomplete */}
           <div className="relative">
             <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
@@ -221,6 +290,18 @@ export function CellEditorModal({
               }}
               onFocus={() => setShowSuggestions(true)}
               onKeyDown={(e) => {
+                if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                  return;
+                }
+                if (e.key === 'Escape') {
+                  if (showSuggestions && filteredSuggestions.length > 0) {
+                    e.stopPropagation();
+                    setShowSuggestions(false);
+                  } else {
+                    onClose();
+                  }
+                  return;
+                }
                 if (showSuggestions && filteredSuggestions.length > 0) {
                   if (e.key === 'ArrowDown') {
                     e.preventDefault();
@@ -235,8 +316,6 @@ export function CellEditorModal({
                     setNomeAluno(filteredSuggestions[activeSuggestionIdx]);
                     setShowSuggestions(false);
                   }
-                } else if (e.key === 'Escape') {
-                  onClose();
                 }
               }}
               placeholder="Digite o nome (autocomplete ativo)..."
@@ -381,19 +460,90 @@ export function CellEditorModal({
             </div>
           )}
 
-          {/* Observação */}
-          <div>
-            <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
-              Observação (opcional)
-            </label>
-            <input
-              type="text"
-              value={observacao}
-              onChange={(e) => setObservacao(e.target.value)}
-              placeholder="Ex.: Book 2, 13:00, Celular, Notebook, prof. Pyetra"
-              className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-900 focus:border-microlins-blue focus:outline-none"
-            />
-          </div>
+          {/* Horário e Dispositivo (Aula Online) ou Observação padrão */}
+          {isOnlineSala ? (
+            <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
+              <div>
+                <div className="mb-1.5 flex items-center justify-between gap-2">
+                  <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-600">
+                    <Clock className="h-3.5 w-3.5" />
+                    Horário Online
+                  </label>
+                  <input
+                    type="time"
+                    value={horarioOnline}
+                    onChange={(e) => setHorarioOnline(e.target.value)}
+                    className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-semibold text-slate-800"
+                  />
+                </div>
+                <div className="flex flex-wrap gap-1">
+                  {ONLINE_HORARIOS_RAPIDOS.map((h) => {
+                    const active = horarioOnline === h;
+                    return (
+                      <button
+                        key={h}
+                        type="button"
+                        onClick={() => setHorarioOnline(active ? '' : h)}
+                        className={`rounded-md border px-2 py-0.5 text-xs font-semibold transition-colors ${
+                          active
+                            ? 'border-slate-900 bg-[#434343] text-white'
+                            : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+                        }`}
+                      >
+                        {h}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  <Laptop className="h-3.5 w-3.5" />
+                  Dispositivo / Observação
+                </label>
+                <div className="mb-1.5 flex flex-wrap gap-1.5">
+                  {ONLINE_DISPOSITIVOS_RAPIDOS.map((disp) => {
+                    const active = normalizeText(dispositivoOnline) === normalizeText(disp);
+                    return (
+                      <button
+                        key={disp}
+                        type="button"
+                        onClick={() => setDispositivoOnline(active ? '' : disp)}
+                        className={`rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors ${
+                          active
+                            ? 'border-microlins-blue bg-microlins-blue text-white'
+                            : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+                        }`}
+                      >
+                        {disp}
+                      </button>
+                    );
+                  })}
+                </div>
+                <input
+                  type="text"
+                  value={dispositivoOnline}
+                  onChange={(e) => setDispositivoOnline(e.target.value)}
+                  placeholder="Ex.: Celular, Notebook ou complemento..."
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 focus:border-microlins-blue focus:outline-none"
+                />
+              </div>
+            </div>
+          ) : (
+            <div>
+              <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                Observação (opcional)
+              </label>
+              <input
+                type="text"
+                value={observacao}
+                onChange={(e) => setObservacao(e.target.value)}
+                placeholder="Ex.: Book 2, 13:00, prof. Pyetra"
+                className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-900 focus:border-microlins-blue focus:outline-none"
+              />
+            </div>
+          )}
 
           {/* Rodapé */}
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3">

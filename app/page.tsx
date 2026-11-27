@@ -14,6 +14,7 @@ import {
   RefreshCw,
   Search,
   Settings,
+  Undo2,
   Upload,
   Users,
   X,
@@ -49,12 +50,15 @@ export default function MapaDeAulaPage() {
     config,
     studentSuggestions,
     educadoresList,
+    canUndo,
+    undoLabel,
     refresh,
     upsertAlocacao,
     clearCells,
     toggleBloqueio,
     pasteClipboard,
     moveCell,
+    undoLastAction,
   } = useClassroomMap();
 
   const { showToast } = useToast();
@@ -68,7 +72,8 @@ export default function MapaDeAulaPage() {
     turno: Turno | null;
     linha: number;
     alocacao: Alocacao | null;
-  }>({ open: false, turno: null, linha: 1, alocacao: null });
+    initialTypedText?: string | null;
+  }>({ open: false, turno: null, linha: 1, alocacao: null, initialTypedText: null });
 
   useEffect(() => {
     if (salas.length > 0 && !salas.some((s) => s.id === selectedSalaId)) {
@@ -273,6 +278,19 @@ export default function MapaDeAulaPage() {
     [moveCell, showToast]
   );
 
+  const handleUndo = useCallback(async () => {
+    try {
+      const label = await undoLastAction();
+      if (label) {
+        showToast(`Ação desfeita: ${label}.`, 'info');
+      } else {
+        showToast('Nenhuma alteração recente para desfazer.', 'info');
+      }
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Erro ao desfazer alteração.', 'error');
+    }
+  }, [undoLastAction, showToast]);
+
   const handleMarkReposicaoCompareceu = useCallback(
     async (alocacao: Alocacao) => {
       try {
@@ -433,6 +451,17 @@ export default function MapaDeAulaPage() {
             <Radio className="h-3 w-3" />
             {realtimeStatus === 'connected' ? 'Tempo real ativo' : 'Sincronização manual'}
           </span>
+
+          <button
+            type="button"
+            disabled={!canUndo}
+            onClick={handleUndo}
+            title={undoLabel ? `Desfazer ${undoLabel} (Ctrl+Z)` : 'Desfazer última alteração (Ctrl+Z)'}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45"
+          >
+            <Undo2 className="h-3.5 w-3.5" />
+            Desfazer
+          </button>
 
           <button
             type="button"
@@ -825,6 +854,7 @@ export default function MapaDeAulaPage() {
 
           {/* Grade Principal */}
           <ClassroomGrid
+            key={activeSala?.id || 'empty'}
             turnos={salaTurnos}
             alocacoes={salaAlocacoes}
             atributosConfig={atributosConfig}
@@ -833,17 +863,19 @@ export default function MapaDeAulaPage() {
             viewMode={viewMode}
             fitColumns={fitColumns}
             salaTipo={activeSala?.tipo}
+            modalOpen={editorState.open}
             clipboard={clipboard}
             onCopy={handleCopy}
             onPaste={handlePaste}
-            onOpenEditor={(turno, linha, alocacao) =>
-              setEditorState({ open: true, turno, linha, alocacao })
+            onOpenEditor={(turno, linha, alocacao, initialTypedText = null) =>
+              setEditorState({ open: true, turno, linha, alocacao, initialTypedText })
             }
             onClearCells={handleClearCells}
             onToggleBloqueio={handleToggleBloqueio}
             onMoveCell={handleMoveCell}
             onMarkReposicaoCompareceu={handleMarkReposicaoCompareceu}
             onQuickReposicao={handleQuickReposicao}
+            onUndo={handleUndo}
           />
         </>
       )}
@@ -857,7 +889,9 @@ export default function MapaDeAulaPage() {
         atributosConfig={atributosConfig}
         studentSuggestions={studentSuggestions}
         alunoNovoDiasPadrao={config.aluno_novo_dias}
-        onClose={() => setEditorState((prev) => ({ ...prev, open: false }))}
+        isOnlineSala={activeSala?.tipo === 'online'}
+        initialTypedText={editorState.initialTypedText}
+        onClose={() => setEditorState((prev) => ({ ...prev, open: false, initialTypedText: null }))}
         onSave={handleSaveAlocacao}
         onClear={async () => {
           if (editorState.turno) {

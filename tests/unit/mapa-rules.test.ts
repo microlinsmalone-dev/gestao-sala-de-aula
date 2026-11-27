@@ -4,7 +4,10 @@ import {
   buildCellDisplaySummary,
   calcularResumoMapa,
   calcularResumoTurno,
+  composeOnlineObservacao,
+  extractOnlineSlotInfo,
   formatEducadorHeader,
+  formatOnlineDayHeader,
   getContrastTextColor,
   getDiaPastelBg,
   getEffectiveAtributos,
@@ -186,5 +189,37 @@ describe('Regras do Mapa de Aula (mapa-rules)', () => {
     expect(getContrastTextColor('#674EA7')).toBe('#FFFFFF');
     expect(formatEducadorHeader('Amanda')).toBe('EDUCADORA: AMANDA');
     expect(formatEducadorHeader('Malone')).toBe('EDUCADOR: MALONE');
+  });
+
+  it('separa e recompoe horario e dispositivo de Aula Online sem perder observacoes', () => {
+    expect(extractOnlineSlotInfo('19:00 | Celular')).toEqual({
+      horario: '19:00',
+      complemento: 'Celular',
+    });
+    expect(extractOnlineSlotInfo('8:00')).toEqual({
+      horario: '08:00',
+      complemento: '',
+    });
+    expect(extractOnlineSlotInfo('Notebook')).toEqual({
+      horario: '',
+      complemento: 'Notebook',
+    });
+    expect(composeOnlineObservacao('19:00', 'Celular')).toBe('19:00 | Celular');
+    expect(composeOnlineObservacao('20:00', '')).toBe('20:00');
+    expect(composeOnlineObservacao('', '')).toBeNull();
+    expect(formatOnlineDayHeader('SEGUNDA')).toBe('SEGUNDA-FEIRA');
+    expect(formatOnlineDayHeader('SÁBADO')).toBe('SÁBADO');
+
+    const onlineAloc = makeAloc({
+      nome_aluno: 'Vagner Soares',
+      modalidade: 'Online',
+      observacao: '19:00 | Celular',
+    });
+    expect(
+      buildCellDisplaySummary(onlineAloc, '2026-11-27', 30, {
+        hideOnlineModality: true,
+        observacaoOverride: 'Celular',
+      })
+    ).toBe('Vagner Soares (Celular)');
   });
 });
