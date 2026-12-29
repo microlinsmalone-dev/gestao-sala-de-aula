@@ -484,7 +484,7 @@ export function ClassroomGrid({
           <div
             key={blocoOrdem}
             id={`mapa-bloco-${blocoOrdem}`}
-            className="scroll-mt-36 md:scroll-mt-24 overflow-x-auto rounded-xl border border-slate-700 bg-white shadow-sm"
+            className="map-grid-surface scroll-mt-36 md:scroll-mt-24 overflow-x-auto rounded-xl border border-slate-700 bg-white shadow-sm"
           >
             <table
               className={`w-full border-collapse text-left ${useFixedCols ? 'lg:table-fixed' : ''}`}

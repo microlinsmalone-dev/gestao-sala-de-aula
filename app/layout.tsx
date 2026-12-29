@@ -8,13 +8,18 @@ export const metadata: Metadata = {
   description: 'Mapa interativo de salas de aula, vagas, reposições e acompanhamento pedagógico.',
 };
 
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('sala_theme');var dark=t!=='light';var r=document.documentElement;if(dark){r.classList.add('dark');r.style.colorScheme='dark';}else{r.classList.remove('dark');r.style.colorScheme='light';}}catch(e){document.documentElement.classList.add('dark');document.documentElement.style.colorScheme='dark';}})();`;
+
 export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="pt-BR">
+    <html lang="pt-BR" className="dark" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body>
         <ToastProvider>
           <AppShell>{children}</AppShell>

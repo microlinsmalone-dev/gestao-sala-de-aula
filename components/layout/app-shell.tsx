@@ -10,6 +10,7 @@ import {
   Settings,
   Upload,
 } from 'lucide-react';
+import { ThemeToggle } from '@/components/layout/theme-toggle';
 
 interface NavItem {
   href: string;
@@ -80,6 +81,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 );
               })}
             </nav>
+          </div>
+
+          <div className="flex shrink-0 items-center justify-end gap-2">
+            <ThemeToggle />
           </div>
         </div>
       </header>

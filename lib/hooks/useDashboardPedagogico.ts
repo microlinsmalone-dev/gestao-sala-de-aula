@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { checkSalaSchemaReady, supabase } from '@/lib/supabase/client';
 import {
   DEFAULT_CONFIG,
@@ -40,10 +40,14 @@ export function useDashboardPedagogico(mesAno: string) {
   const [alocacoes, setAlocacoes] = useState<Alocacao[]>([]);
   const [fichas, setFichas] = useState<FichaContatoResumo[]>([]);
   const [config, setConfig] = useState<ConfiguracaoMapa>(DEFAULT_CONFIG);
+  const tratativaProbeRef = useRef<boolean | null>(null);
 
   const fetchAll = useCallback(
     async (silent = false) => {
-      if (!silent) setLoading(true);
+      if (!silent) {
+        setLoading(true);
+        tratativaProbeRef.current = null;
+      }
       setError(null);
 
       try {
@@ -62,7 +66,7 @@ export function useDashboardPedagogico(mesAno: string) {
         setSchemaReady(true);
         setSchemaMessage(null);
 
-        const [faltasRes, salasRes, turnosRes, alocRes, cfgRes, fichasRes, tratativaCheck] =
+        const [faltasRes, salasRes, turnosRes, alocRes, cfgRes, fichasRes] =
           await Promise.all([
             supabase
               .from('sala_faltas')
@@ -83,7 +87,6 @@ export function useDashboardPedagogico(mesAno: string) {
               .from('fichas')
               .select('nome, telefone, data_inicio_curso, data_termino_curso')
               .limit(1000),
-            supabase.from('sala_faltas').select('encaminhamento').limit(1),
           ]);
 
         if (faltasRes.error) throw faltasRes.error;
@@ -91,8 +94,26 @@ export function useDashboardPedagogico(mesAno: string) {
         if (turnosRes.error) throw turnosRes.error;
         if (alocRes.error) throw alocRes.error;
 
-        setTratativaReady(!tratativaCheck.error);
-        setFaltas((faltasRes.data || []) as FaltaRegistro[]);
+        const faltasRows = (faltasRes.data || []) as FaltaRegistro[];
+        if (
+          faltasRows.length > 0 &&
+          Object.prototype.hasOwnProperty.call(faltasRows[0], 'encaminhamento')
+        ) {
+          tratativaProbeRef.current = true;
+          setTratativaReady(true);
+        } else if (tratativaProbeRef.current === null) {
+          const tratativaCheck = await supabase
+            .from('sala_faltas')
+            .select('encaminhamento')
+            .limit(1);
+          const ok = !tratativaCheck.error;
+          tratativaProbeRef.current = ok;
+          setTratativaReady(ok);
+        } else {
+          setTratativaReady(tratativaProbeRef.current);
+        }
+
+        setFaltas(faltasRows);
         setSalas((salasRes.data || []) as Sala[]);
         setTurnos((turnosRes.data || []) as Turno[]);
         setAlocacoes(

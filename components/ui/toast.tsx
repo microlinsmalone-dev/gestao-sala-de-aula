@@ -45,6 +45,8 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         {items.map((item) => (
           <div
             key={item.id}
+            role="status"
+            aria-live="polite"
             className={`flex items-start gap-2.5 rounded-lg border px-3.5 py-2.5 text-sm shadow-lg ${
               item.tone === 'success'
                 ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
