@@ -150,7 +150,7 @@ export const DEFAULT_ATRIBUTOS: AtributoConfig[] = [
   { id: 'a-cedral', nome: 'Cedral', categoria: 'atributo', cor_bg: '#CCFBF1', cor_texto: '#115E59', requer_data: false, expira_em_dias: null, ordem: 4, ativo: true },
   { id: 'a-bady', nome: 'Bady', categoria: 'atributo', cor_bg: '#FCE7F3', cor_texto: '#9D174D', requer_data: false, expira_em_dias: null, ordem: 5, ativo: true },
   { id: 'a-1aula', nome: '1 Aula', categoria: 'atributo', cor_bg: '#F3F4F6', cor_texto: '#374151', requer_data: false, expira_em_dias: null, ordem: 6, ativo: true },
-  { id: 'a-revezamento', nome: 'Revezamento', categoria: 'atributo', cor_bg: '#FEF3C7', cor_texto: '#92400E', requer_data: false, expira_em_dias: null, ordem: 7, ativo: true },
+  { id: 'a-revezamento', nome: 'Revezamento', categoria: 'atributo', cor_bg: '#FEF3C7', cor_texto: '#92400E', requer_data: false, expira_em_dias: null, ordem: 7, ativo: false },
 ];
 
 export const INITIAL_FILTROS: MapaFiltros = {

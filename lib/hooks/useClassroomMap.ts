@@ -10,6 +10,7 @@ import {
   normalizeDiaSemana,
   normalizeText,
 } from '@/lib/domain/mapa-rules';
+import { reposicaoStatusToCompareceu } from '@/lib/domain/faltas-rules';
 import type {
   Alocacao,
   AtributoConfig,
@@ -304,6 +305,15 @@ export function useClassroomMap() {
       ...(data as Alocacao),
       atributos: Array.isArray((data as Alocacao).atributos) ? (data as Alocacao).atributos : [],
     };
+    if (normalizeText(saved.modalidade) === 'reposicao') {
+      await supabase
+        .from('sala_faltas')
+        .update({
+          reposicao_compareceu: reposicaoStatusToCompareceu(saved.reposicao_status),
+          reposicao_data: saved.data_reposicao,
+        })
+        .eq('reposicao_alocacao_id', saved.id);
+    }
     setAlocacoes((prev) => {
       const filtered = prev.filter(
         (item) => !(item.turno_id === saved.turno_id && item.linha === saved.linha)

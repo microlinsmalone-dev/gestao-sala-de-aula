@@ -166,3 +166,151 @@ export interface ParsedImportWorkbook {
   };
   avisos: string[];
 }
+
+export type SeveridadeFalta = 'normal' | 'atencao' | 'critico';
+export type EncaminhamentoSetor =
+  | 'educador'
+  | 'coordenacao'
+  | 'financeiro'
+  | 'comercial'
+  | 'resolvido';
+export type PrioridadeAcaoPedagogica =
+  | 'no_show'
+  | 'financeiro'
+  | 'coordenacao'
+  | 'educador';
+export type CenarioWhatsApp =
+  | 'primeira_falta'
+  | 'no_show'
+  | 'outra_cidade_online'
+  | 'coordenacao_reincidente'
+  | 'repasse_financeiro'
+  | 'repasse_comercial';
+
+export interface FaltaRegistro {
+  id: string;
+  mes_ano: string; // YYYY-MM
+  nome_aluno: string;
+  data_falta: string; // YYYY-MM-DD
+  educador: string | null;
+  motivo: string | null;
+  historico_lancado: boolean;
+  reposicao_alocacao_id: string | null;
+  reposicao_data: string | null; // YYYY-MM-DD
+  reposicao_compareceu: boolean | null; // null = pendente, true = sim, false = não
+  encaminhamento?: EncaminhamentoSetor | null;
+  ultimo_contato_em?: string | null;
+  tentativas_contato?: number;
+  created_at?: string;
+}
+
+export interface SaveFaltaInput {
+  mes_ano: string;
+  nome_aluno: string;
+  data_falta: string;
+  educador: string | null;
+  motivo: string | null;
+  historico_lancado: boolean;
+  reposicao_alocacao_id?: string | null;
+  reposicao_data?: string | null;
+  reposicao_compareceu?: boolean | null;
+  encaminhamento?: EncaminhamentoSetor | null;
+  ultimo_contato_em?: string | null;
+  tentativas_contato?: number;
+}
+
+export interface FichaContatoResumo {
+  nome: string;
+  telefone: string | null;
+  data_inicio_curso: string | null;
+  data_termino_curso: string | null;
+}
+
+export interface ItemFilaPedagogica {
+  falta: FaltaRegistro;
+  prioridade: PrioridadeAcaoPedagogica;
+  setorResponsavel: EncaminhamentoSetor;
+  motivoPrioridade: string;
+  faltasNoMes: number;
+  diasSemPresencaEstimado: number;
+  cidadesExternas: string[];
+  sugerirOnline: boolean;
+  emCohort90d: boolean;
+  telefone: string | null;
+  cenarioSugerido: CenarioWhatsApp;
+}
+
+export interface ResumoEducadorPedagogico {
+  educador: string;
+  totalFaltas: number;
+  reposicoesAgendadas: number;
+  reposicoesRecuperadas: number;
+  reposicoesNoShow: number;
+  reposicoesPendentes: number;
+  taxaRecuperacaoPct: number | null;
+}
+
+export interface ItemCohort90d {
+  nome_aluno: string;
+  data_inicio_curso: string | null;
+  diasDesdeInicio: number | null;
+  faltasNoMes: number;
+  telefone: string | null;
+  educador: string | null;
+}
+
+export interface ItemRenovacaoProxima {
+  nome_aluno: string;
+  data_termino_curso: string;
+  diasParaTermino: number;
+  telefone: string | null;
+  textoRepasseComercial: string;
+}
+
+export interface ResumoDashboardPedagogico {
+  fila: ItemFilaPedagogica[];
+  contagemPorPrioridade: Record<PrioridadeAcaoPedagogica, number>;
+  taxaRecuperacaoGeralPct: number | null;
+  reposicoesConcluidas: number;
+  reposicoesNoShowTotal: number;
+  reposicoesPendentesTotal: number;
+  porEducador: ResumoEducadorPedagogico[];
+  vagasPorSala: Array<{
+    salaId: string;
+    salaNome: string;
+    tipo: TipoSala;
+    vagasLivres: number;
+    capacidadeTotal: number;
+  }>;
+  cohort90d: ItemCohort90d[];
+  renovacoesProximas: ItemRenovacaoProxima[];
+  sprintUltimaSemana: {
+    ativo: boolean;
+    diasRestantes: number;
+  };
+}
+
+export interface FaltasFiltros {
+  busca: string;
+  educador: string; // '' = todos
+  historico: 'todos' | 'pendentes' | 'lancados';
+  reposicao: 'todos' | 'sem_reposicao' | 'pendentes' | 'compareceu' | 'faltou';
+  apenasReincidentes: boolean;
+}
+
+export interface FaltasResumoMes {
+  totalFaltas: number;
+  alunosUnicos: number;
+  historicoPendente: number;
+  reposicoesAgendadas: number;
+  reposicoesPendentes: number;
+  reposicoesCompareceram: number;
+  reposicoesFaltaram: number;
+  porEducador: Record<string, number>;
+  contagemPorAluno: Record<string, number>;
+  alunosEmAlerta: Array<{
+    nome: string;
+    quantidade: number;
+    severidade: SeveridadeFalta;
+  }>;
+}

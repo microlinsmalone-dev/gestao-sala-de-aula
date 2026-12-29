@@ -1,11 +1,12 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   AlertTriangle,
   BarChart3,
   CalendarClock,
+  ChevronDown,
   Columns2,
   Download,
   Filter,
@@ -16,9 +17,9 @@ import {
   RefreshCw,
   Search,
   Settings,
+  SlidersHorizontal,
   Undo2,
   Upload,
-  Users,
   X,
 } from 'lucide-react';
 import { useClassroomMap, type SaveAlocacaoInput } from '@/lib/hooks/useClassroomMap';
@@ -74,6 +75,9 @@ export default function MapaDeAulaPage() {
   const [clipboard, setClipboard] = useState<ClipboardPayload | null>(null);
   const [showResumo, setShowResumo] = useState(false);
   const [showAtalhos, setShowAtalhos] = useState(false);
+  const [showOptionsMenu, setShowOptionsMenu] = useState(false);
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
+  const optionsMenuRef = useRef<HTMLDivElement | null>(null);
   const [locateTarget, setLocateTarget] = useState<(CellAddress & { nonce: number }) | null>(null);
   const [editorState, setEditorState] = useState<{
     open: boolean;
@@ -97,6 +101,24 @@ export default function MapaDeAulaPage() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [showAtalhos]);
+
+  useEffect(() => {
+    if (!showOptionsMenu) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowOptionsMenu(false);
+    };
+    const onClickOutside = (e: MouseEvent) => {
+      if (optionsMenuRef.current && !optionsMenuRef.current.contains(e.target as Node)) {
+        setShowOptionsMenu(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('mousedown', onClickOutside);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('mousedown', onClickOutside);
+    };
+  }, [showOptionsMenu]);
 
   const activeSala = useMemo(
     () => salas.find((s) => s.id === selectedSalaId) || salas[0] || null,
@@ -402,7 +424,7 @@ export default function MapaDeAulaPage() {
         </div>
       )}
 
-      {/* Cabeçalho Operacional: Seletor de Salas + Ações */}
+      {/* Cabeçalho Operacional: Seletor de Salas + Ações Essenciais */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 shadow-sm">
         <div className="flex flex-wrap items-center gap-1.5">
           {salas.map((sala) => {
@@ -422,79 +444,31 @@ export default function MapaDeAulaPage() {
               </button>
             );
           })}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-1.5">
-          <div
-            className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-xs font-semibold"
-            role="group"
-            aria-label="Modo de visualização"
-          >
-            <button
-              type="button"
-              onClick={() => setViewMode('classico')}
-              className={`rounded-md px-2.5 py-1 transition-colors ${
-                viewMode === 'classico'
-                  ? 'bg-white text-microlins-blue shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Clássico
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('detalhado')}
-              className={`rounded-md px-2.5 py-1 transition-colors ${
-                viewMode === 'detalhado'
-                  ? 'bg-white text-microlins-blue shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Detalhado
-            </button>
-          </div>
-
-          {viewMode === 'classico' && (
-            <button
-              type="button"
-              onClick={() => setFitColumns((prev) => !prev)}
-              title="Alternar entre ajustar todas as colunas na tela ou largura livre"
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors ${
-                fitColumns
-                  ? 'border-microlins-blue/30 bg-blue-50 text-microlins-blue'
-                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-              }`}
-            >
-              {fitColumns ? (
-                <Columns2 className="h-3.5 w-3.5" />
-              ) : (
-                <Maximize2 className="h-3.5 w-3.5" />
-              )}
-              <span>{fitColumns ? 'Ajustar colunas' : 'Largura livre'}</span>
-            </button>
-          )}
-
           <span
             title={
               realtimeStatus === 'connected'
                 ? 'Sincronização em tempo real ativa entre computadores'
                 : 'Sincronização manual'
             }
-            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${
-              realtimeStatus === 'connected'
-                ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                : 'border-slate-200 bg-slate-50 text-slate-500'
-            }`}
+            className="ml-1 inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-400"
           >
-            <Radio className="h-3 w-3" />
-            {realtimeStatus === 'connected' ? 'Tempo real' : 'Manual'}
+            <span
+              className={`h-2 w-2 rounded-full ${
+                realtimeStatus === 'connected' ? 'bg-emerald-500' : 'bg-slate-300'
+              }`}
+            />
+            <span className="hidden xl:inline">
+              {realtimeStatus === 'connected' ? 'Tempo real' : 'Manual'}
+            </span>
           </span>
+        </div>
 
+        <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             onClick={() => setShowResumo(true)}
             title="Abrir Painel de Resumo e Central de Reposições"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-semibold text-microlins-blue hover:bg-blue-100"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-semibold text-microlins-blue hover:bg-blue-100"
           >
             <BarChart3 className="h-3.5 w-3.5" />
             Resumo
@@ -505,34 +479,10 @@ export default function MapaDeAulaPage() {
             disabled={!canUndo}
             onClick={handleUndo}
             title={undoLabel ? `Desfazer ${undoLabel} (Ctrl+Z)` : 'Desfazer última alteração (Ctrl+Z)'}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45"
           >
             <Undo2 className="h-3.5 w-3.5" />
             Desfazer
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setShowAtalhos((p) => !p)}
-            title="Ver atalhos de teclado da planilha"
-            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-medium transition-colors ${
-              showAtalhos
-                ? 'border-microlins-blue bg-blue-50 text-microlins-blue'
-                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-            }`}
-          >
-            <HelpCircle className="h-3.5 w-3.5" />
-            Atalhos
-          </button>
-
-          <button
-            type="button"
-            onClick={refresh}
-            title="Recarregar dados do Supabase"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
-          >
-            <RefreshCw className="h-3.5 w-3.5" />
-            Atualizar
           </button>
 
           {activeSala && salaTurnos.length > 0 && (
@@ -540,12 +490,118 @@ export default function MapaDeAulaPage() {
               type="button"
               onClick={() => exportSalaToExcel(activeSala, salaTurnos, salaAlocacoes, config)}
               title="Exportar sala atual para planilha Excel"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
             >
               <Download className="h-3.5 w-3.5" />
               Excel
             </button>
           )}
+
+          <div ref={optionsMenuRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setShowOptionsMenu((prev) => !prev)}
+              aria-expanded={showOptionsMenu}
+              title="Visualização, atualização e atalhos"
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                showOptionsMenu
+                  ? 'border-microlins-blue bg-blue-50 text-microlins-blue'
+                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              <span>Opções</span>
+              <ChevronDown className="h-3 w-3 opacity-70" />
+            </button>
+
+            {showOptionsMenu && (
+              <div className="absolute right-0 z-30 mt-1.5 w-60 rounded-xl border border-slate-200 bg-white p-2 shadow-lg">
+                <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  Visualização
+                </div>
+                <div className="mb-1.5 grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-0.5 text-xs font-semibold">
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('classico')}
+                    className={`rounded-md px-2 py-1 transition-colors ${
+                      viewMode === 'classico'
+                        ? 'bg-white text-microlins-blue shadow-sm'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    Clássico
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('detalhado')}
+                    className={`rounded-md px-2 py-1 transition-colors ${
+                      viewMode === 'detalhado'
+                        ? 'bg-white text-microlins-blue shadow-sm'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    Detalhado
+                  </button>
+                </div>
+
+                {viewMode === 'classico' && (
+                  <button
+                    type="button"
+                    onClick={() => setFitColumns((prev) => !prev)}
+                    className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      {fitColumns ? (
+                        <Columns2 className="h-3.5 w-3.5 text-microlins-blue" />
+                      ) : (
+                        <Maximize2 className="h-3.5 w-3.5 text-slate-500" />
+                      )}
+                      {fitColumns ? 'Ajustar colunas na tela' : 'Largura livre das colunas'}
+                    </span>
+                  </button>
+                )}
+
+                <div className="my-1.5 border-t border-slate-100" />
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    refresh();
+                    setShowOptionsMenu(false);
+                  }}
+                  className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  <RefreshCw className="h-3.5 w-3.5 text-slate-500" />
+                  Atualizar dados agora
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowAtalhos(true);
+                    setShowOptionsMenu(false);
+                  }}
+                  className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  <HelpCircle className="h-3.5 w-3.5 text-slate-500" />
+                  Atalhos de teclado
+                </button>
+
+                <div className="mt-1.5 flex items-center gap-2 rounded-lg bg-slate-50 px-2 py-1.5 text-[11px] text-slate-500">
+                  <Radio
+                    className={`h-3.5 w-3.5 ${
+                      realtimeStatus === 'connected' ? 'text-emerald-600' : 'text-slate-400'
+                    }`}
+                  />
+                  <span>
+                    {realtimeStatus === 'connected'
+                      ? 'Sincronização em tempo real ativa'
+                      : 'Sincronização manual'}
+                  </span>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
@@ -575,118 +631,68 @@ export default function MapaDeAulaPage() {
         </div>
       ) : (
         <>
-          {/* Faixa Azul Clássica em Largura Total (#3C78D8) + KPIs Compactos */}
-          <div className="overflow-hidden rounded-xl border border-slate-800 bg-[#3C78D8] text-white shadow-sm">
-            <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-1.5">
-              <span className="hidden text-[11px] font-bold uppercase tracking-wider text-blue-100 sm:inline">
-                {activeSala?.nome}
-              </span>
-
-              <div className="mx-auto flex flex-wrap items-center justify-center gap-2">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setFiltros((prev) => ({
-                      ...prev,
-                      modalidade:
-                        normalizeText(prev.modalidade) === 'reposicao' ? '' : 'Reposição',
-                    }))
-                  }
-                  title="Clique para filtrar somente reposições agendadas"
-                  className={`inline-flex items-center gap-2 rounded-lg px-3 py-0.5 transition-colors ${
-                    normalizeText(filtros.modalidade) === 'reposicao'
-                      ? 'bg-[#1D4ED8] ring-2 ring-white/80'
-                      : 'hover:bg-[#3163B8]'
-                  }`}
-                >
-                  <CalendarClock className="h-4 w-4 shrink-0 text-blue-100" />
-                  <span className="text-xs font-extrabold uppercase tracking-wider sm:text-sm">
-                    REPOSIÇÕES AGENDADAS: {resumoSala.reposicoesAgendadas}
+          {/* Faixa Azul Compacta em Linha Única (#3C78D8) */}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-[#3C78D8] px-3.5 py-1.5 text-white shadow-sm">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() =>
+                  setFiltros((prev) => ({
+                    ...prev,
+                    modalidade:
+                      normalizeText(prev.modalidade) === 'reposicao' ? '' : 'Reposição',
+                  }))
+                }
+                title="Clique para filtrar somente reposições agendadas"
+                className={`inline-flex items-center gap-1.5 rounded-lg px-2 py-0.5 text-xs font-bold transition-colors ${
+                  normalizeText(filtros.modalidade) === 'reposicao'
+                    ? 'bg-[#1D4ED8] ring-1 ring-white/80'
+                    : 'hover:bg-[#3163B8]'
+                }`}
+              >
+                <CalendarClock className="h-3.5 w-3.5 shrink-0 text-blue-100" />
+                <span>
+                  Reposições: {resumoSala.reposicoesAgendadas}
+                  <span className="ml-1 font-medium text-blue-100">
+                    ({resumoGlobal.reposicoesAgendadas} na unidade)
                   </span>
-                  <span className="rounded bg-white/20 px-1.5 py-0.5 text-[11px] font-semibold text-white">
-                    {resumoGlobal.reposicoesAgendadas} unidade
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowResumo(true)}
-                  className="rounded-md border border-white/30 bg-white/15 px-2 py-0.5 text-[11px] font-semibold text-white hover:bg-white/25"
-                >
-                  Ver lista
-                </button>
-              </div>
-
-              <span className="hidden items-center gap-1.5 text-[11px] font-semibold text-blue-100 sm:inline-flex">
-                <Users className="h-3.5 w-3.5" />
-                {resumoGlobal.alunosUnicos} alunos únicos
-              </span>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 border-t border-white/15 bg-[#2D5FA8] px-3.5 py-1 text-[11px] sm:justify-between">
-              <div className="flex flex-wrap items-center justify-center gap-2.5">
-                <span className="text-blue-100">
-                  Ocupação:{' '}
-                  <strong className="text-white">
-                    {resumoSala.totalAlocacoes}/{resumoSala.capacidadeUtilTotal}
-                  </strong>
                 </span>
-                <span className="text-blue-200/50">•</span>
-                <span className="text-blue-100">
-                  Vagas Livres:{' '}
-                  <strong className="text-emerald-200">{resumoSala.vagasLivresTotal}</strong>
-                </span>
-                <span className="text-blue-200/50 sm:hidden">•</span>
-                <span className="text-blue-100 sm:hidden">
-                  Únicos: <strong className="text-white">{resumoGlobal.alunosUnicos}</strong>
-                </span>
-              </div>
+              </button>
 
-              <div className="flex flex-wrap items-center justify-center gap-2">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setFiltros((prev) => ({
-                      ...prev,
-                      apenasReposicoesVencidas: !prev.apenasReposicoesVencidas,
-                    }))
-                  }
-                  className={`inline-flex items-center gap-1 rounded px-2 py-0.5 font-semibold transition-colors ${
-                    filtros.apenasReposicoesVencidas
-                      ? 'bg-red-700 text-white ring-1 ring-white'
-                      : resumoSala.reposicoesVencidas > 0
-                        ? 'bg-red-600 text-white hover:bg-red-700'
-                        : 'bg-white/10 text-blue-100 hover:bg-white/20'
-                  }`}
-                >
-                  <AlertTriangle className="h-3 w-3" />
-                  Vencidas: {resumoSala.reposicoesVencidas}
-                </button>
+              <button
+                type="button"
+                onClick={() => setShowResumo(true)}
+                className="rounded-md border border-white/30 bg-white/15 px-2 py-0.5 text-[11px] font-semibold text-white hover:bg-white/25"
+              >
+                Ver lista
+              </button>
 
-                <button
-                  type="button"
-                  onClick={() =>
-                    setFiltros((prev) => ({
-                      ...prev,
-                      atributo:
-                        normalizeText(prev.atributo) === 'aluno novo' ? '' : 'Aluno Novo',
-                    }))
-                  }
-                  className={`inline-flex items-center gap-1 rounded px-2 py-0.5 font-semibold transition-colors ${
-                    normalizeText(filtros.atributo) === 'aluno novo'
-                      ? 'bg-amber-400 text-slate-950'
-                      : 'bg-white/10 text-blue-100 hover:bg-white/20'
-                  }`}
-                >
-                  Alunos Novos: {resumoSala.alunosNovosAtivos}
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  setFiltros((prev) => ({
+                    ...prev,
+                    apenasReposicoesVencidas: !prev.apenasReposicoesVencidas,
+                  }))
+                }
+                className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold transition-colors ${
+                  filtros.apenasReposicoesVencidas
+                    ? 'bg-red-700 text-white ring-1 ring-white'
+                    : resumoSala.reposicoesVencidas > 0
+                      ? 'bg-red-600 text-white hover:bg-red-700'
+                      : 'bg-white/15 text-blue-100 hover:bg-white/25'
+                }`}
+              >
+                <AlertTriangle className="h-3 w-3" />
+                Vencidas: {resumoSala.reposicoesVencidas}
+              </button>
             </div>
           </div>
 
-          {/* Barra de Busca, Pílulas de Filtro Rápido e Salto por Bloco */}
+          {/* Barra de Busca, Filtros Rápidos e Salto por Bloco */}
           <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-2.5 shadow-sm">
             <div className="flex flex-wrap items-center gap-2">
-              <div className="relative min-w-[200px] flex-1">
+              <div className="relative min-w-[220px] flex-1">
                 <Search className="pointer-events-none absolute left-2.5 top-2 h-4 w-4 text-slate-400" />
                 <input
                   type="text"
@@ -701,9 +707,40 @@ export default function MapaDeAulaPage() {
                 />
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5">
-                <Filter className="hidden h-3.5 w-3.5 text-slate-400 sm:block" />
+              <button
+                type="button"
+                onClick={() => setShowAdvancedFilters((prev) => !prev)}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                  showAdvancedFilters ||
+                  filtros.diaSemana ||
+                  filtros.modalidade ||
+                  filtros.atributo ||
+                  filtros.educador
+                    ? 'border-microlins-blue bg-blue-50 text-microlins-blue'
+                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                }`}
+              >
+                <Filter className="h-3.5 w-3.5" />
+                <span>Filtros</span>
+                <ChevronDown
+                  className={`h-3 w-3 transition-transform ${showAdvancedFilters ? 'rotate-180' : ''}`}
+                />
+              </button>
 
+              {hasAnyFilter && (
+                <button
+                  type="button"
+                  onClick={() => setFiltros(INITIAL_FILTROS)}
+                  className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-200"
+                >
+                  <X className="h-3.5 w-3.5" />
+                  Limpar
+                </button>
+              )}
+            </div>
+
+            {showAdvancedFilters && (
+              <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2">
                 <select
                   value={filtros.diaSemana}
                   onChange={(e) => setFiltros((p) => ({ ...p, diaSemana: e.target.value }))}
@@ -757,19 +794,8 @@ export default function MapaDeAulaPage() {
                     ))}
                   </select>
                 )}
-
-                {hasAnyFilter && (
-                  <button
-                    type="button"
-                    onClick={() => setFiltros(INITIAL_FILTROS)}
-                    className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-200"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                    Limpar
-                  </button>
-                )}
               </div>
-            </div>
+            )}
 
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2">
               <div className="flex flex-wrap items-center gap-1.5">
@@ -835,113 +861,25 @@ export default function MapaDeAulaPage() {
                   Alunos Novos
                 </button>
                 {activeSala?.tipo !== 'online' && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setFiltros((p) => ({
-                          ...p,
-                          atributo:
-                            normalizeText(p.atributo) === 'prefeitura' ? '' : 'Prefeitura',
-                        }))
-                      }
-                      className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition-colors ${
-                        normalizeText(filtros.atributo) === 'prefeitura'
-                          ? 'border-microlins-blue bg-microlins-blue text-white'
-                          : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
-                      }`}
-                    >
-                      Prefeitura
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setFiltros((p) => ({
-                          ...p,
-                          modalidade:
-                            normalizeText(p.modalidade) === 'robotica' ? '' : 'Robótica',
-                        }))
-                      }
-                      className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition-colors ${
-                        normalizeText(filtros.modalidade) === 'robotica'
-                          ? 'border-microlins-blue bg-microlins-blue text-white'
-                          : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
-                      }`}
-                    >
-                      Robótica
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setFiltros((p) => ({
-                          ...p,
-                          modalidade:
-                            normalizeText(p.modalidade) === 'digitacao' ? '' : 'Digitação',
-                        }))
-                      }
-                      className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition-colors ${
-                        normalizeText(filtros.modalidade) === 'digitacao'
-                          ? 'border-microlins-blue bg-microlins-blue text-white'
-                          : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
-                      }`}
-                    >
-                      Digitação
-                    </button>
-                  </>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setFiltros((p) => ({
+                        ...p,
+                        atributo:
+                          normalizeText(p.atributo) === 'prefeitura' ? '' : 'Prefeitura',
+                      }))
+                    }
+                    className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition-colors ${
+                      normalizeText(filtros.atributo) === 'prefeitura'
+                        ? 'border-microlins-blue bg-microlins-blue text-white'
+                        : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    Prefeitura
+                  </button>
                 )}
-                <button
-                  type="button"
-                  onClick={() =>
-                    setFiltros((p) => ({ ...p, apenasVagasLivres: !p.apenasVagasLivres }))
-                  }
-                  className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition-colors ${
-                    filtros.apenasVagasLivres
-                      ? 'border-emerald-700 bg-emerald-600 text-white'
-                      : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
-                  }`}
-                >
-                  Com vagas
-                </button>
               </div>
-
-              {blocosNavegacao.length > 1 && (
-                <div className="flex flex-wrap items-center gap-1">
-                  <span className="text-[11px] font-medium text-slate-400">Ir para:</span>
-                  {blocosNavegacao.map((b) => {
-                    const hasFilterCount = b.matchCount !== null;
-                    const hasMatches = (b.matchCount || 0) > 0;
-                    return (
-                      <button
-                        key={b.blocoOrdem}
-                        type="button"
-                        onClick={() => {
-                          document
-                            .getElementById(`mapa-bloco-${b.blocoOrdem}`)
-                            ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                        }}
-                        className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-semibold transition-colors ${
-                          hasFilterCount
-                            ? hasMatches
-                              ? 'border-amber-400 bg-amber-50 text-amber-900 hover:bg-amber-100'
-                              : 'border-slate-200 bg-slate-50 text-slate-400 hover:text-slate-600'
-                            : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-microlins-blue hover:bg-blue-50 hover:text-microlins-blue'
-                        }`}
-                      >
-                        <span>{b.label}</span>
-                        {hasFilterCount && (
-                          <span
-                            className={`rounded px-1 text-[10px] font-bold ${
-                              hasMatches ? 'bg-amber-200 text-amber-950' : 'bg-slate-200 text-slate-500'
-                            }`}
-                          >
-                            {b.matchCount}
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
             </div>
           </div>
 

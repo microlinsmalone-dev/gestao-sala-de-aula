@@ -22,8 +22,8 @@ const NAV_ITEMS: NavItem[] = [
   { href: '/', label: 'Mapa de Aula', icon: Grid3X3 },
   { href: '/importar/', label: 'Importar Sheets', icon: Upload },
   { href: '/configuracoes/', label: 'Configurações', icon: Settings },
-  { href: '/faltas/', label: 'Faltas e Reposições', icon: ClipboardList, badge: 'Fase 2' },
-  { href: '/dashboard/', label: 'Dashboard e Alertas', icon: BarChart3, badge: 'Fase 3' },
+  { href: '/faltas/', label: 'Faltas e Reposições', icon: ClipboardList },
+  { href: '/dashboard/', label: 'Dashboard e Alertas', icon: BarChart3 },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
