@@ -12,6 +12,7 @@ interface FaltaFormModalProps {
   mesAnoPadrao: string;
   studentSuggestions: string[];
   educadoresList: string[];
+  alunoEducadorMap?: Record<string, string>;
   contagemPorAluno: Record<string, number>;
   onClose: () => void;
   onSave: (input: SaveFaltaInput, agendarDepois?: boolean) => Promise<void>;
@@ -23,6 +24,7 @@ export function FaltaFormModal({
   mesAnoPadrao,
   studentSuggestions,
   educadoresList,
+  alunoEducadorMap = {},
   contagemPorAluno,
   onClose,
   onSave,
@@ -52,7 +54,7 @@ export function FaltaFormModal({
       const defaultDate = hoje.startsWith(mesAnoPadrao) ? hoje : `${mesAnoPadrao}-01`;
       setNomeAluno('');
       setDataFalta(defaultDate);
-      setEducador(educadoresList[0] || '');
+      setEducador('');
       setMotivo('');
       setHistoricoLancado(false);
       setShowSuggestions(false);
@@ -163,7 +165,12 @@ export function FaltaFormModal({
               type="text"
               value={nomeAluno}
               onChange={(e) => {
-                setNomeAluno(e.target.value);
+                const val = e.target.value;
+                setNomeAluno(val);
+                if (!falta) {
+                  const mapped = alunoEducadorMap[normalizeText(val)];
+                  if (mapped) setEducador(mapped);
+                }
                 setShowSuggestions(true);
                 setActiveSuggestionIdx(0);
               }}
@@ -180,7 +187,12 @@ export function FaltaFormModal({
                     );
                   } else if (e.key === 'Tab' || e.key === 'Enter') {
                     e.preventDefault();
-                    setNomeAluno(filteredSuggestions[activeSuggestionIdx]);
+                    const chosen = filteredSuggestions[activeSuggestionIdx];
+                    setNomeAluno(chosen);
+                    if (!falta) {
+                      const mapped = alunoEducadorMap[normalizeText(chosen)];
+                      if (mapped) setEducador(mapped);
+                    }
                     setShowSuggestions(false);
                   }
                 }
@@ -198,6 +210,10 @@ export function FaltaFormModal({
                     onMouseDown={(e) => {
                       e.preventDefault();
                       setNomeAluno(sug);
+                      if (!falta) {
+                        const mapped = alunoEducadorMap[normalizeText(sug)];
+                        if (mapped) setEducador(mapped);
+                      }
                       setShowSuggestions(false);
                     }}
                     className={`flex w-full items-center justify-between px-3 py-1.5 text-left text-sm ${

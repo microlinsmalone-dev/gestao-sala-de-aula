@@ -8,9 +8,12 @@ import {
   addDaysISO,
   composeOnlineObservacao,
   extractOnlineSlotInfo,
+  getEducadorBadgeStyle,
   getHojeISO,
   normalizeText,
 } from '@/lib/domain/mapa-rules';
+
+const EDUCADORES_PADRAO = ['Andrey', 'Cleber', 'Malone', 'Pyetra'];
 
 const ONLINE_HORARIOS_RAPIDOS = [
   '08:00',
@@ -64,6 +67,7 @@ export function CellEditorModal({
   const [dataReposicao, setDataReposicao] = useState('');
   const [reposicaoStatus, setReposicaoStatus] = useState<ReposicaoStatus>('pendente');
   const [alunoNovoExpira, setAlunoNovoExpira] = useState('');
+  const [educador, setEducador] = useState('');
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [activeSuggestionIdx, setActiveSuggestionIdx] = useState(0);
   const [saving, setSaving] = useState(false);
@@ -97,11 +101,13 @@ export function CellEditorModal({
       setDataReposicao(getHojeISO());
       setReposicaoStatus('pendente');
       setAlunoNovoExpira('');
+      setEducador('');
       setShowSuggestions(true);
     } else if (alocacao && alocacao.tipo_celula === 'aluno') {
       setNomeAluno(alocacao.nome_aluno || '');
       setModalidade(alocacao.modalidade || (isOnlineSala ? 'Online' : 'Normal'));
       setAtributos(Array.isArray(alocacao.atributos) ? alocacao.atributos : []);
+      setEducador(alocacao.educador || '');
       const obsRaw = alocacao.observacao || '';
       setObservacao(obsRaw);
       if (isOnlineSala) {
@@ -131,6 +137,7 @@ export function CellEditorModal({
       setDataReposicao(getHojeISO());
       setReposicaoStatus('pendente');
       setAlunoNovoExpira('');
+      setEducador('');
       setShowSuggestions(false);
     }
     setActiveSuggestionIdx(0);
@@ -201,6 +208,7 @@ export function CellEditorModal({
         reposicao_status: isReposicao ? reposicaoStatus : null,
         aluno_novo_inicio: hasAlunoNovo ? alocacao?.aluno_novo_inicio || getHojeISO() : null,
         aluno_novo_expira_em: hasAlunoNovo ? alunoNovoExpira || null : null,
+        educador: educador.trim() || null,
       });
       onClose();
     } finally {
@@ -223,6 +231,7 @@ export function CellEditorModal({
         reposicao_status: null,
         aluno_novo_inicio: null,
         aluno_novo_expira_em: null,
+        educador: null,
       });
       onClose();
     } finally {
@@ -467,6 +476,49 @@ export function CellEditorModal({
               />
             </div>
           )}
+
+          {/* Educador responsável pelo aluno */}
+          <div>
+            <label className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              Educador responsável
+            </label>
+            <div className="flex flex-wrap gap-1.5">
+              {EDUCADORES_PADRAO.map((ed) => {
+                const active = normalizeText(educador) === normalizeText(ed);
+                const badge = getEducadorBadgeStyle(ed);
+                return (
+                  <button
+                    key={ed}
+                    type="button"
+                    onClick={() => setEducador(active ? '' : ed)}
+                    style={active ? { backgroundColor: badge.bg, color: badge.text } : undefined}
+                    className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors ${
+                      active
+                        ? 'border-slate-900/20 shadow-sm'
+                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    {active && <Check className="h-3 w-3" />}
+                    {ed}
+                  </button>
+                );
+              })}
+              {educador.trim() &&
+                !EDUCADORES_PADRAO.some((d) => normalizeText(d) === normalizeText(educador)) && (
+                  <span className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
+                    {educador}
+                    <button
+                      type="button"
+                      onClick={() => setEducador('')}
+                      className="text-slate-400 hover:text-slate-700"
+                      aria-label="Limpar educador"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </span>
+                )}
+            </div>
+          </div>
 
           {/* Horário e Dispositivo (Aula Online) ou Observação padrão */}
           {isOnlineSala ? (

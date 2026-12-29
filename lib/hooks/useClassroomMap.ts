@@ -36,6 +36,7 @@ export interface SaveAlocacaoInput {
   reposicao_status: ReposicaoStatus | null;
   aluno_novo_inicio: string | null;
   aluno_novo_expira_em: string | null;
+  educador?: string | null;
 }
 
 export interface UndoSnapshot {
@@ -238,14 +239,23 @@ export function useClassroomMap() {
 
   const educadoresList = useMemo(() => {
     const set = new Map<string, string>();
+    for (const def of ['Andrey', 'Cleber', 'Malone', 'Pyetra']) {
+      set.set(normalizeText(def), def);
+    }
     for (const t of turnos) {
       if (t.educador?.trim()) {
         const clean = t.educador.trim();
         set.set(normalizeText(clean), clean);
       }
     }
+    for (const a of alocacoes) {
+      if (a.educador?.trim()) {
+        const clean = a.educador.trim();
+        set.set(normalizeText(clean), clean);
+      }
+    }
     return Array.from(set.values()).sort((a, b) => a.localeCompare(b, 'pt-BR'));
-  }, [turnos]);
+  }, [turnos, alocacoes]);
 
   const pushUndo = useCallback((label: string, addresses: CellAddress[]) => {
     const seen = new Set<string>();
@@ -292,13 +302,25 @@ export function useClassroomMap() {
         normalizeText(input.modalidade) === 'reposicao'
           ? input.reposicao_status || 'pendente'
           : null,
+      educador: input.tipo_celula === 'bloqueado' ? null : input.educador?.trim() || null,
     };
 
-    const { data, error: err } = await supabase
+    let { data, error: err } = await supabase
       .from('sala_alocacoes')
       .upsert(payload, { onConflict: 'turno_id,linha' })
       .select()
       .single();
+
+    if (err && String(err.message || '').toLowerCase().includes('educador')) {
+      const { educador: _ignored, ...fallbackPayload } = payload;
+      const retry = await supabase
+        .from('sala_alocacoes')
+        .upsert(fallbackPayload, { onConflict: 'turno_id,linha' })
+        .select()
+        .single();
+      data = retry.data;
+      err = retry.error;
+    }
 
     if (err) throw err;
     const saved = {

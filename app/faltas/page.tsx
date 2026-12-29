@@ -71,6 +71,7 @@ export default function FaltasPage() {
     studentSuggestions,
     fichasTelefoneMap,
     educadoresList,
+    alunoEducadorMap,
     refresh,
     addFalta,
     updateFalta,
@@ -750,6 +751,7 @@ export default function FaltasPage() {
         mesAnoPadrao={mesAno}
         studentSuggestions={studentSuggestions}
         educadoresList={educadoresList}
+        alunoEducadorMap={alunoEducadorMap}
         contagemPorAluno={resumo.contagemPorAluno}
         onClose={() => setFormState({ open: false, falta: null })}
         onSave={handleSaveForm}

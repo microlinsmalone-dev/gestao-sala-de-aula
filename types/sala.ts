@@ -40,6 +40,7 @@ export interface Alocacao {
   reposicao_status: ReposicaoStatus | null;
   aluno_novo_inicio: string | null; // YYYY-MM-DD
   aluno_novo_expira_em: string | null; // YYYY-MM-DD
+  educador?: string | null;
   created_at?: string;
   updated_at?: string;
 }
@@ -112,6 +113,7 @@ export interface ClipboardItem {
   reposicao_status: ReposicaoStatus | null;
   aluno_novo_inicio: string | null;
   aluno_novo_expira_em: string | null;
+  educador?: string | null;
 }
 
 export interface ClipboardPayload {

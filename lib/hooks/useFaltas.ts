@@ -197,10 +197,20 @@ export function useFaltas(mesAno: string) {
 
   const educadoresList = useMemo(() => {
     const map = new Map<string, string>();
+    for (const def of ['Andrey', 'Cleber', 'Malone', 'Pyetra']) {
+      map.set(normalizeText(def), def);
+    }
     for (const t of turnos) {
       if (t.educador?.trim()) {
         const clean = t.educador.trim();
         map.set(normalizeText(clean), clean);
+      }
+    }
+    for (const a of alocacoes) {
+      if (a.educador?.trim()) {
+        const clean = a.educador.trim();
+        const k = normalizeText(clean);
+        if (!map.has(k)) map.set(k, clean);
       }
     }
     for (const f of faltas) {
@@ -211,7 +221,25 @@ export function useFaltas(mesAno: string) {
       }
     }
     return Array.from(map.values()).sort((a, b) => a.localeCompare(b, 'pt-BR'));
-  }, [turnos, faltas]);
+  }, [turnos, alocacoes, faltas]);
+
+  const alunoEducadorMap = useMemo(() => {
+    const turnoMap = new Map<string, Turno>();
+    for (const t of turnos) turnoMap.set(t.id, t);
+    const map: Record<string, string> = {};
+    for (const a of alocacoes) {
+      if (a.tipo_celula !== 'aluno' || !a.nome_aluno?.trim()) continue;
+      const key = normalizeText(a.nome_aluno);
+      const ed = a.educador?.trim();
+      if (ed) {
+        map[key] = ed;
+      } else if (!map[key]) {
+        const turnoEd = turnoMap.get(a.turno_id)?.educador?.trim();
+        if (turnoEd) map[key] = turnoEd;
+      }
+    }
+    return map;
+  }, [turnos, alocacoes]);
 
   const addFalta = useCallback(
     async (input: SaveFaltaInput): Promise<FaltaRegistro> => {
@@ -403,6 +431,7 @@ export function useFaltas(mesAno: string) {
     studentSuggestions,
     fichasTelefoneMap,
     educadoresList,
+    alunoEducadorMap,
     refresh: () => fetchAll(false),
     addFalta,
     updateFalta,
