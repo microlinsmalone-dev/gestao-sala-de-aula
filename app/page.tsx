@@ -1,23 +1,19 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   AlertTriangle,
   BarChart3,
   CalendarClock,
   ChevronDown,
-  Columns2,
   Download,
   Filter,
   HelpCircle,
   Loader2,
-  Maximize2,
-  Radio,
   RefreshCw,
   Search,
   Settings,
-  SlidersHorizontal,
   Undo2,
   Upload,
   X,
@@ -36,7 +32,7 @@ import {
 } from '@/lib/domain/mapa-rules';
 import { exportSalaToExcel } from '@/lib/excel/mapa-exporter';
 import type { Alocacao, CellAddress, ClipboardPayload, MapaFiltros, Turno } from '@/types/sala';
-import { ClassroomGrid, type MapViewMode } from '@/components/map/classroom-grid';
+import { ClassroomGrid } from '@/components/map/classroom-grid';
 import { CellEditorModal } from '@/components/map/cell-editor-modal';
 import { PainelResumoModal } from '@/components/map/painel-resumo-modal';
 import { SetupBanner } from '@/components/ui/setup-banner';
@@ -70,14 +66,10 @@ export default function MapaDeAulaPage() {
   const { showToast } = useToast();
   const [selectedSalaId, setSelectedSalaId] = useState<string>('');
   const [filtros, setFiltros] = useState<MapaFiltros>(INITIAL_FILTROS);
-  const [viewMode, setViewMode] = useState<MapViewMode>('classico');
-  const [fitColumns, setFitColumns] = useState<boolean>(true);
   const [clipboard, setClipboard] = useState<ClipboardPayload | null>(null);
   const [showResumo, setShowResumo] = useState(false);
   const [showAtalhos, setShowAtalhos] = useState(false);
-  const [showOptionsMenu, setShowOptionsMenu] = useState(false);
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
-  const optionsMenuRef = useRef<HTMLDivElement | null>(null);
   const [locateTarget, setLocateTarget] = useState<(CellAddress & { nonce: number }) | null>(null);
   const [editorState, setEditorState] = useState<{
     open: boolean;
@@ -101,24 +93,6 @@ export default function MapaDeAulaPage() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [showAtalhos]);
-
-  useEffect(() => {
-    if (!showOptionsMenu) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setShowOptionsMenu(false);
-    };
-    const onClickOutside = (e: MouseEvent) => {
-      if (optionsMenuRef.current && !optionsMenuRef.current.contains(e.target as Node)) {
-        setShowOptionsMenu(false);
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    window.addEventListener('mousedown', onClickOutside);
-    return () => {
-      window.removeEventListener('keydown', onKey);
-      window.removeEventListener('mousedown', onClickOutside);
-    };
-  }, [showOptionsMenu]);
 
   const activeSala = useMemo(
     () => salas.find((s) => s.id === selectedSalaId) || salas[0] || null,
@@ -370,6 +344,30 @@ export default function MapaDeAulaPage() {
     [upsertAlocacao, showToast]
   );
 
+  const handleRevertReposicaoPendente = useCallback(
+    async (alocacao: Alocacao) => {
+      try {
+        await upsertAlocacao({
+          turno_id: alocacao.turno_id,
+          linha: alocacao.linha,
+          tipo_celula: alocacao.tipo_celula,
+          nome_aluno: alocacao.nome_aluno,
+          modalidade: alocacao.modalidade,
+          atributos: alocacao.atributos || [],
+          observacao: alocacao.observacao,
+          data_reposicao: alocacao.data_reposicao,
+          reposicao_status: 'pendente',
+          aluno_novo_inicio: alocacao.aluno_novo_inicio,
+          aluno_novo_expira_em: alocacao.aluno_novo_expira_em,
+        });
+        showToast('Reposição retornada para pendente.', 'info');
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Erro ao atualizar status.', 'error');
+      }
+    },
+    [upsertAlocacao, showToast]
+  );
+
   const handleQuickReposicao = useCallback(
     async (alocacao: Alocacao) => {
       try {
@@ -444,23 +442,6 @@ export default function MapaDeAulaPage() {
               </button>
             );
           })}
-          <span
-            title={
-              realtimeStatus === 'connected'
-                ? 'Sincronização em tempo real ativa entre computadores'
-                : 'Sincronização manual'
-            }
-            className="ml-1 inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-400"
-          >
-            <span
-              className={`h-2 w-2 rounded-full ${
-                realtimeStatus === 'connected' ? 'bg-emerald-500' : 'bg-slate-300'
-              }`}
-            />
-            <span className="hidden xl:inline">
-              {realtimeStatus === 'connected' ? 'Tempo real' : 'Manual'}
-            </span>
-          </span>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
@@ -497,111 +478,25 @@ export default function MapaDeAulaPage() {
             </button>
           )}
 
-          <div ref={optionsMenuRef} className="relative">
-            <button
-              type="button"
-              onClick={() => setShowOptionsMenu((prev) => !prev)}
-              aria-expanded={showOptionsMenu}
-              title="Visualização, atualização e atalhos"
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors ${
-                showOptionsMenu
-                  ? 'border-microlins-blue bg-blue-50 text-microlins-blue'
-                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-              }`}
-            >
-              <SlidersHorizontal className="h-3.5 w-3.5" />
-              <span>Opções</span>
-              <ChevronDown className="h-3 w-3 opacity-70" />
-            </button>
+          <button
+            type="button"
+            onClick={() => refresh()}
+            title="Atualizar dados"
+            aria-label="Atualizar dados"
+            className="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+          </button>
 
-            {showOptionsMenu && (
-              <div className="absolute right-0 z-30 mt-1.5 w-60 rounded-xl border border-slate-200 bg-white p-2 shadow-lg">
-                <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                  Visualização
-                </div>
-                <div className="mb-1.5 grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-0.5 text-xs font-semibold">
-                  <button
-                    type="button"
-                    onClick={() => setViewMode('classico')}
-                    className={`rounded-md px-2 py-1 transition-colors ${
-                      viewMode === 'classico'
-                        ? 'bg-white text-microlins-blue shadow-sm'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    Clássico
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setViewMode('detalhado')}
-                    className={`rounded-md px-2 py-1 transition-colors ${
-                      viewMode === 'detalhado'
-                        ? 'bg-white text-microlins-blue shadow-sm'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    Detalhado
-                  </button>
-                </div>
-
-                {viewMode === 'classico' && (
-                  <button
-                    type="button"
-                    onClick={() => setFitColumns((prev) => !prev)}
-                    className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                  >
-                    <span className="inline-flex items-center gap-2">
-                      {fitColumns ? (
-                        <Columns2 className="h-3.5 w-3.5 text-microlins-blue" />
-                      ) : (
-                        <Maximize2 className="h-3.5 w-3.5 text-slate-500" />
-                      )}
-                      {fitColumns ? 'Ajustar colunas na tela' : 'Largura livre das colunas'}
-                    </span>
-                  </button>
-                )}
-
-                <div className="my-1.5 border-t border-slate-100" />
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    refresh();
-                    setShowOptionsMenu(false);
-                  }}
-                  className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                >
-                  <RefreshCw className="h-3.5 w-3.5 text-slate-500" />
-                  Atualizar dados agora
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowAtalhos(true);
-                    setShowOptionsMenu(false);
-                  }}
-                  className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                >
-                  <HelpCircle className="h-3.5 w-3.5 text-slate-500" />
-                  Atalhos de teclado
-                </button>
-
-                <div className="mt-1.5 flex items-center gap-2 rounded-lg bg-slate-50 px-2 py-1.5 text-[11px] text-slate-500">
-                  <Radio
-                    className={`h-3.5 w-3.5 ${
-                      realtimeStatus === 'connected' ? 'text-emerald-600' : 'text-slate-400'
-                    }`}
-                  />
-                  <span>
-                    {realtimeStatus === 'connected'
-                      ? 'Sincronização em tempo real ativa'
-                      : 'Sincronização manual'}
-                  </span>
-                </div>
-              </div>
-            )}
-          </div>
+          <button
+            type="button"
+            onClick={() => setShowAtalhos(true)}
+            title="Atalhos de teclado"
+            aria-label="Atalhos de teclado"
+            className="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+          >
+            <HelpCircle className="h-3.5 w-3.5" />
+          </button>
         </div>
       </div>
 
@@ -651,12 +546,7 @@ export default function MapaDeAulaPage() {
                 }`}
               >
                 <CalendarClock className="h-3.5 w-3.5 shrink-0 text-blue-100" />
-                <span>
-                  Reposições: {resumoSala.reposicoesAgendadas}
-                  <span className="ml-1 font-medium text-blue-100">
-                    ({resumoGlobal.reposicoesAgendadas} na unidade)
-                  </span>
-                </span>
+                <span>Reposições: {resumoSala.reposicoesAgendadas}</span>
               </button>
 
               <button
@@ -891,8 +781,8 @@ export default function MapaDeAulaPage() {
             atributosConfig={atributosConfig}
             config={config}
             filtros={filtros}
-            viewMode={viewMode}
-            fitColumns={fitColumns}
+            viewMode="classico"
+            fitColumns={true}
             salaTipo={activeSala?.tipo}
             modalOpen={editorState.open || showResumo || showAtalhos}
             locateTarget={locateTarget}
@@ -945,6 +835,7 @@ export default function MapaDeAulaPage() {
         atributosConfig={atributosConfig}
         alunoNovoDiasPadrao={config.aluno_novo_dias}
         onMarkReposicaoCompareceu={handleMarkReposicaoCompareceu}
+        onRevertReposicaoPendente={handleRevertReposicaoPendente}
         onLocateCell={(salaId, turnoId, linha) => {
           setShowResumo(false);
           setSelectedSalaId(salaId);

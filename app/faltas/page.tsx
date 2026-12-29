@@ -272,24 +272,6 @@ export default function FaltasPage() {
               Mês atual
             </button>
           )}
-
-          <span
-            title={
-              realtimeStatus === 'connected'
-                ? 'Sincronização em tempo real ativa'
-                : 'Sincronização manual'
-            }
-            className="ml-1 inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-400"
-          >
-            <span
-              className={`h-2 w-2 rounded-full ${
-                realtimeStatus === 'connected' ? 'bg-emerald-500' : 'bg-slate-300'
-              }`}
-            />
-            <span className="hidden xl:inline">
-              {realtimeStatus === 'connected' ? 'Tempo real' : 'Manual'}
-            </span>
-          </span>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">

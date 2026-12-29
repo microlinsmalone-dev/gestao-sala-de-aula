@@ -105,25 +105,19 @@ export function getEducadorBadgeStyle(educador: string | null | undefined): {
 
 export function getSubtituloStyle(
   subtitulo: string | null | undefined,
-  educador?: string | null
+  _educador?: string | null
 ): {
   bg: string;
   text: string;
 } {
   const n = normalizeText(subtitulo);
   if (!n) return { bg: '#F1F5F9', text: '#64748B' };
-  if (n.includes('ingles')) return { bg: '#F472B6', text: '#0F172A' };
-  if (n.includes('kids')) return { bg: '#FB923C', text: '#0F172A' };
+  if (n.includes('ingles')) return { bg: '#334155', text: '#F8FAFC' };
+  if (n.includes('kids')) return { bg: '#475569', text: '#F8FAFC' };
   if (n.includes('robotica') || n.includes('nova alianca')) {
-    if (educador?.trim()) {
-      return getEducadorBadgeStyle(educador);
-    }
-    return { bg: '#FFFFFF', text: '#0F172A' };
+    return { bg: '#1E293B', text: '#F8FAFC' };
   }
-  if (educador?.trim()) {
-    return getEducadorBadgeStyle(educador);
-  }
-  return { bg: '#F1F5F9', text: '#0F172A' };
+  return { bg: '#334155', text: '#F8FAFC' };
 }
 
 export const DEFAULT_CONFIG: ConfiguracaoMapa = {

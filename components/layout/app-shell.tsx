@@ -8,7 +8,6 @@ import {
   ClipboardList,
   Grid3X3,
   Settings,
-  Upload,
 } from 'lucide-react';
 import { ThemeToggle } from '@/components/layout/theme-toggle';
 
@@ -21,10 +20,9 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   { href: '/', label: 'Mapa de Aula', icon: Grid3X3 },
-  { href: '/importar/', label: 'Importar Sheets', icon: Upload },
-  { href: '/configuracoes/', label: 'Configurações', icon: Settings },
   { href: '/faltas/', label: 'Faltas e Reposições', icon: ClipboardList },
   { href: '/dashboard/', label: 'Dashboard e Alertas', icon: BarChart3 },
+  { href: '/configuracoes/', label: 'Configurações', icon: Settings },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {

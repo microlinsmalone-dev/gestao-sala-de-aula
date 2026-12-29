@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import {
   Check,
   Clock,
@@ -12,6 +13,7 @@ import {
   Save,
   Settings2,
   Trash2,
+  Upload,
   X,
 } from 'lucide-react';
 import { useConfiguracoes } from '@/lib/hooks/useConfiguracoes';
@@ -282,17 +284,27 @@ export default function ConfiguracoesPage() {
           </button>
         </div>
 
-        {activeTab === 'regras' && (
-          <button
-            type="button"
-            disabled={savingCfg}
-            onClick={handleSaveCfg}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-microlins-blue px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-microlins-blue-dark disabled:opacity-50"
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/importar/"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
           >
-            <Save className="h-3.5 w-3.5" />
-            {savingCfg ? 'Salvando...' : 'Salvar Regras'}
-          </button>
-        )}
+            <Upload className="h-3.5 w-3.5" />
+            Importar .xlsx
+          </Link>
+
+          {activeTab === 'regras' && (
+            <button
+              type="button"
+              disabled={savingCfg}
+              onClick={handleSaveCfg}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-microlins-blue px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-microlins-blue-dark disabled:opacity-50"
+            >
+              <Save className="h-3.5 w-3.5" />
+              {savingCfg ? 'Salvando...' : 'Salvar Regras'}
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Aba 1: Regras Gerais e Cores */}

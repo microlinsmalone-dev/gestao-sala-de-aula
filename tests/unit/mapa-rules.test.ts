@@ -193,8 +193,8 @@ describe('Regras do Mapa de Aula (mapa-rules)', () => {
     expect(formatEducadorHeader('Malone')).toBe('EDUCADOR: MALONE');
     expect(getEducadorBadgeStyle('Malone')).toEqual({ bg: '#34D399', text: '#052E16' });
     expect(getEducadorBadgeStyle('Pyetra')).toEqual({ bg: '#A64D79', text: '#FFFFFF' });
-    expect(getSubtituloStyle('INGLÊS', 'Amanda')).toEqual({ bg: '#F472B6', text: '#0F172A' });
-    expect(getSubtituloStyle('ROBÓTICA', 'Pyetra')).toEqual({ bg: '#A64D79', text: '#FFFFFF' });
+    expect(getSubtituloStyle('INGLÊS', 'Amanda')).toEqual({ bg: '#334155', text: '#F8FAFC' });
+    expect(getSubtituloStyle('ROBÓTICA', 'Pyetra')).toEqual({ bg: '#1E293B', text: '#F8FAFC' });
     expect(getSubtituloStyle(null)).toEqual({ bg: '#F1F5F9', text: '#64748B' });
   });
 

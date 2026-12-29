@@ -254,9 +254,6 @@ export function CellEditorModal({
               <h2 className="text-base font-bold text-slate-900">
                 {turno.dia_semana} · {turno.horario}
               </h2>
-              <span className="rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 text-xs font-semibold text-microlins-blue">
-                Posição {linha}
-              </span>
             </div>
             {(turno.subtitulo || turno.educador) && (
               <p className="mt-0.5 text-xs text-slate-500">
@@ -391,28 +388,28 @@ export function CellEditorModal({
 
           {/* Data de Reposição / Aula Teste */}
           {requerData && (
-            <div className="grid grid-cols-1 gap-3 rounded-lg border border-red-200 bg-red-50/50 p-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 sm:grid-cols-2">
               <div>
-                <label className="mb-1 flex items-center gap-1 text-xs font-semibold text-red-800">
-                  <Calendar className="h-3.5 w-3.5" />
+                <label className="mb-1 flex items-center gap-1 text-xs font-semibold text-slate-700">
+                  <Calendar className="h-3.5 w-3.5 text-slate-500" />
                   Data ({modalidade})
                 </label>
                 <input
                   type="date"
                   value={dataReposicao}
                   onChange={(e) => setDataReposicao(e.target.value)}
-                  className="w-full rounded-lg border border-red-200 bg-white px-2.5 py-1.5 text-sm text-slate-900 focus:border-red-500 focus:outline-none"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 focus:border-microlins-blue focus:outline-none"
                 />
               </div>
               {isReposicao && (
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-red-800">
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
                     Status da Reposição
                   </label>
                   <select
                     value={reposicaoStatus}
                     onChange={(e) => setReposicaoStatus(e.target.value as ReposicaoStatus)}
-                    className="w-full rounded-lg border border-red-200 bg-white px-2.5 py-1.5 text-sm text-slate-900 focus:border-red-500 focus:outline-none"
+                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 focus:border-microlins-blue focus:outline-none"
                   >
                     <option value="pendente">Pendente</option>
                     <option value="compareceu">Compareceu</option>
@@ -550,7 +547,6 @@ export function CellEditorModal({
                 type="text"
                 value={observacao}
                 onChange={(e) => setObservacao(e.target.value)}
-                placeholder="Ex.: Book 2, 13:00, prof. Pyetra"
                 className="w-full rounded-lg border border-slate-300 bg-slate-50/40 px-3 py-2 text-sm text-slate-900 transition-colors focus:border-microlins-blue focus:bg-white focus:outline-none focus:ring-2 focus:ring-microlins-blue/20"
               />
             </div>

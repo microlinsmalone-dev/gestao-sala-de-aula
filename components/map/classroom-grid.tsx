@@ -477,17 +477,26 @@ export function ClassroomGrid({
           !isOnlineSala && blocoTurnos.some((t) => Boolean(t.educador?.trim()));
         const isClassic = viewMode === 'classico';
         const useFixedCols = isClassic && fitColumns;
-        const colMinWidth = useFixedCols ? 'min-w-[130px] lg:min-w-0' : 'min-w-[175px]';
+        const isNarrowBlock = !isOnlineSala && blocoTurnos.length <= 4;
+        const colMinWidth = isNarrowBlock
+          ? 'w-[225px] min-w-[180px] max-w-[260px]'
+          : useFixedCols
+            ? 'min-w-[130px] lg:min-w-0'
+            : 'min-w-[175px]';
         const onlineDayMinWidth = useFixedCols ? 'min-w-[145px] lg:min-w-0' : 'min-w-[190px]';
 
         return (
           <div
             key={blocoOrdem}
             id={`mapa-bloco-${blocoOrdem}`}
-            className="map-grid-surface scroll-mt-36 md:scroll-mt-24 overflow-x-auto rounded-xl border border-slate-700 bg-white shadow-sm"
+            className={`map-grid-surface scroll-mt-36 md:scroll-mt-24 overflow-x-auto rounded-xl border border-slate-700 bg-white shadow-sm ${
+              isNarrowBlock ? 'w-fit max-w-full' : ''
+            }`}
           >
             <table
-              className={`w-full border-collapse text-left ${useFixedCols ? 'lg:table-fixed' : ''}`}
+              className={`border-collapse text-left ${
+                isNarrowBlock ? 'w-auto table-fixed' : useFixedCols ? 'w-full lg:table-fixed' : 'w-full'
+              }`}
             >
               <thead>
                 {hasAnySubtitulo && (
@@ -514,21 +523,18 @@ export function ClassroomGrid({
                 {hasAnyEducador && (
                   <tr className="border-b border-slate-700">
                     <th className="sticky left-0 z-10 w-9 border-r border-slate-700 bg-[#F1F5F9] px-1 py-1 text-center text-[10px] font-bold text-slate-400" />
-                    {blocoTurnos.map((t) => {
-                      const edStyle = getEducadorBadgeStyle(t.educador);
-                      return (
-                        <th
-                          key={`ed-${t.id}`}
-                          style={{
-                            backgroundColor: t.educador ? edStyle.bg : '#F1F5F9',
-                            color: t.educador ? edStyle.text : '#94A3B8',
-                          }}
-                          className={`${colMinWidth} border-r border-slate-700 px-2 py-1 text-center text-[10px] font-bold uppercase tracking-wide last:border-r-0`}
-                        >
-                          {t.educador ? formatEducadorHeader(t.educador) : '—'}
-                        </th>
-                      );
-                    })}
+                    {blocoTurnos.map((t) => (
+                      <th
+                        key={`ed-${t.id}`}
+                        style={{
+                          backgroundColor: t.educador ? '#E2E8F0' : '#F1F5F9',
+                          color: t.educador ? '#1E293B' : '#94A3B8',
+                        }}
+                        className={`${colMinWidth} border-r border-slate-700 px-2 py-1 text-center text-[10px] font-bold uppercase tracking-wide last:border-r-0`}
+                      >
+                        {t.educador ? formatEducadorHeader(t.educador) : '—'}
+                      </th>
+                    ))}
                   </tr>
                 )}
 
@@ -694,16 +700,17 @@ export function ClassroomGrid({
                           key={k}
                           data-cell-key={k}
                           style={tdStyle}
-                          draggable={Boolean(aloc)}
+                          draggable={Boolean(aloc) && selected.length <= 1}
                           onMouseDown={(e) => {
                             if (
-                              !aloc &&
                               e.button === 0 &&
                               !e.shiftKey &&
                               !e.ctrlKey &&
                               !e.metaKey
                             ) {
-                              setMouseSelecting({ turnoId: turno.id, startLinha: linha });
+                              if (!aloc || selected.length > 1) {
+                                setMouseSelecting({ turnoId: turno.id, startLinha: linha });
+                              }
                             }
                           }}
                           onMouseEnter={() => {
@@ -719,7 +726,11 @@ export function ClassroomGrid({
                               setFocusCell({ turnoId: turno.id, linha });
                             }
                           }}
-                          onDragStart={() => {
+                          onDragStart={(e) => {
+                            if (e.shiftKey || selected.length > 1) {
+                              e.preventDefault();
+                              return;
+                            }
                             if (aloc) setDragSource({ turnoId: turno.id, linha });
                           }}
                           onDragOver={(e) => {
